@@ -144,6 +144,9 @@ endereços do Cloudflare não são desfeitos. Depois de 30 dias, o painel oferec
 
 Os túneis WireGuard não são reiniciados em nenhum momento da troca.
 
+Só um painel altera a rede por vez. Antes da troca, e depois de "Voltar ao WG Manager", a área de rede do ProxHaven é só
+leitura. Se o WG Manager for religado por fora depois da troca, a visão geral avisa.
+
 ## 11. Telas
 
 Um novo item **Rede** no menu, com Portas, VPS e Cloudflare. A página de cada máquina passa a mostrar suas portas,
