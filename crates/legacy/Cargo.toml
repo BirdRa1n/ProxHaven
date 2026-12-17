@@ -1,0 +1,14 @@
+[package]
+name = "legacy"
+description = "Leitura do banco do WG Manager e relatório de migração"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
