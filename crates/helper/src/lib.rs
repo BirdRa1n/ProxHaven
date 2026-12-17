@@ -3,6 +3,8 @@
 mod ops;
 pub mod run;
 mod server;
+pub mod store;
+pub mod vault;
 
 use std::path::PathBuf;
 
