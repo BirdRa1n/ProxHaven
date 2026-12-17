@@ -61,5 +61,10 @@ assets = [
   ["../../packaging/proxhaven-setup", "usr/sbin/", "755"],
   ["../../packaging/proxhaven-web.service", "usr/lib/systemd/system/", "644"],
   ["../../packaging/proxhaven-helper.service", "usr/lib/systemd/system/", "644"],
+  ["../../packaging/proxhaven-guest-task@.service", "usr/lib/systemd/system/", "644"],
+  ["../../packaging/guest-tasks/proxhaven-guest-task", "usr/libexec/", "755"],
+  ["../../packaging/guest-tasks/common.sh", "usr/share/proxhaven/guest-tasks/", "644"],
+  ["../../packaging/guest-tasks/wireguard.sh", "usr/share/proxhaven/guest-tasks/", "644"],
+  ["../../packaging/guest-tasks/cloudflared.sh", "usr/share/proxhaven/guest-tasks/", "644"],
   ["../../README.md", "usr/share/doc/proxhaven/", "644"],
 ]

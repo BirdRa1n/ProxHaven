@@ -1,0 +1,172 @@
+#!/bin/bash
+# Executa uma tarefa do ProxHaven dentro de um container. Chamado por proxhaven-guest-task@<uuid>.
+#
+#   proxhaven-guest-task <uuid>             lê params, roda a tarefa e escreve log e result
+#   proxhaven-guest-task --cleanup <uuid>   depois de uma morte forçada: apaga params e registra a falha
+#
+# params é lido como dados: nada nele é executado, e cada valor é conferido antes do uso. O script e os
+# segredos chegam ao container pela entrada padrão, nunca por argumento.
+set -uo pipefail
+umask 077
+export LC_ALL=C TERM=dumb
+
+tasks=${PROXHAVEN_TASKS:-/run/proxhaven-helper/tasks}
+scripts=${PROXHAVEN_GUEST_SCRIPTS:-/usr/share/proxhaven/guest-tasks}
+
+# Sem isto, um valor herdado do ambiente continuaria exportado.
+unset TASK VMID WG_PRIVATE_KEY WG_ADDRESS WG_PEER_KEY WG_ENDPOINT WG_ALLOWED CF_TOKEN CF_TUNNEL CF_REPLACE
+
+uuid='^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+cleanup_only=
+if [[ ${1-} == --cleanup ]]; then cleanup_only=1; shift; fi
+id=${1-}
+if [[ $# != 1 || ! $id =~ $uuid ]]; then echo 'Identificador de tarefa inválido.' >&2; exit 2; fi
+dir=$tasks/$id
+if [[ ! -d $dir || -L $dir ]]; then echo 'Tarefa não encontrada.' >&2; exit 2; fi
+
+write_result() { printf '%s\n' "$1" >"$dir/.result" && mv -f "$dir/.result" "$dir/result"; }
+
+if [[ -n $cleanup_only ]]; then
+  rm -f "${dir:?}/params" "${dir:?}/.output" "${dir:?}/.reply"
+  [[ -e $dir/result ]] || write_result 'failed failed'
+  exit 0
+fi
+
+# ── Fim: sempre passa por aqui, inclusive ao ser interrompido ──
+outcome='failed failed'
+child=
+finish() {
+  trap '' TERM INT HUP
+  [[ -z $child ]] || kill "$child" 2>/dev/null
+  rm -f "${dir:?}/params" "${dir:?}/.output" "${dir:?}/.reply"
+  write_result "$outcome"
+}
+say() { printf '%s\n' "$*" >>"$dir/log"; }
+fail() { # <código> <mensagem>
+  outcome="failed $1"
+  say "$2"
+  exit 1
+}
+rm -f "${dir:?}/result" "${dir:?}/.output"
+: >"$dir/log"
+trap finish EXIT
+trap 'say "Tarefa interrompida."; exit 143' TERM INT HUP
+
+# ── Parâmetros ──
+octet='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
+ipv4="$octet(\\.$octet){3}"
+cidr="$ipv4/(3[0-2]|[12]?[0-9])"
+label='[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?'
+
+valid_endpoint() {
+  [[ $1 == *:* ]] || return 1
+  local host=${1%:*} port=${1##*:}
+  [[ $port =~ ^[1-9][0-9]{0,4}$ ]] && ((port <= 65535)) && ((${#host} <= 253)) || return 1
+  # Um nome que termina em número só pode ser um IP.
+  if [[ $host =~ (^|\.)[0-9]+$ ]]; then [[ $host =~ ^$ipv4$ ]]; else [[ $host =~ ^$label(\.$label)*$ ]]; fi
+}
+valid() { # <chave> <valor>
+  case $1 in
+    TASK) [[ $2 =~ ^(install|remove)_(wireguard|cloudflared)$ ]] ;;
+    VMID) [[ $2 =~ ^[1-9][0-9]{2,8}$ ]] ;;
+    WG_PRIVATE_KEY | WG_PEER_KEY) [[ $2 =~ ^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$ ]] ;;
+    WG_ADDRESS) [[ $2 =~ ^$cidr$ ]] ;;
+    WG_ENDPOINT) valid_endpoint "$2" ;;
+    WG_ALLOWED) ((${#2} <= 1000)) && [[ $2 =~ ^$cidr(,$cidr)*$ ]] ;;
+    CF_TOKEN) ((${#2} >= 40 && ${#2} <= 4000)) && [[ $2 =~ ^[A-Za-z0-9+/]+={0,2}$ ]] ;;
+    CF_TUNNEL) [[ $2 =~ $uuid ]] ;;
+    CF_REPLACE) [[ $2 == [01] ]] ;;
+    *) return 1 ;;
+  esac
+}
+
+read_params() {
+  local line name seen=' '
+  while IFS= read -r line || [[ -n $line ]]; do
+    name=${line%%=*}
+    # A lista fechada é a de valid(): só um nome conhecido chega ao printf -v.
+    [[ $line == *=* && $seen != *" $name "* ]] && valid "$name" "${line#*=}" || return 1
+    printf -v "$name" '%s' "${line#*=}"
+    seen+="$name "
+  done <"$dir/params"
+
+  required=(TASK VMID)
+  case ${TASK-} in
+    install_wireguard) script=wireguard.sh required+=(WG_PRIVATE_KEY WG_ADDRESS WG_PEER_KEY WG_ENDPOINT WG_ALLOWED) ;;
+    install_cloudflared)
+      script=cloudflared.sh required+=(CF_TOKEN CF_TUNNEL CF_REPLACE)
+      if [[ -z ${CF_REPLACE-} ]]; then CF_REPLACE=0; seen+='CF_REPLACE '; fi ;;
+    remove_wireguard) script=wireguard.sh ;;
+    remove_cloudflared) script=cloudflared.sh ;;
+    *) return 1 ;;
+  esac
+  # Exatamente os parâmetros da tarefa, sem faltar nem sobrar.
+  for name in "${required[@]}"; do
+    [[ $seen == *" $name "* ]] || return 1
+    seen=${seen/" $name "/ }
+  done
+  [[ $seen == ' ' ]]
+}
+
+[[ -f $dir/params && ! -L $dir/params ]] || fail failed 'A tarefa não tem parâmetros.'
+read_params || fail failed 'Parâmetros da tarefa inválidos.'
+rm -f "${dir:?}/params"
+[[ -r $scripts/common.sh && -r $scripts/$script ]] || fail failed 'Instalação do ProxHaven incompleta: faltam os scripts.'
+
+# ── Container ──
+# Em segundo plano, para que um pedido de parada seja atendido na hora. O container não é de confiança:
+# a resposta dele tem tamanho limitado e é lida como texto.
+ask() {
+  pct "$@" 2>&1 | head -c 65536 >"$dir/.reply" &
+  child=$!
+  wait "$child"
+  child=
+}
+
+ask status "$VMID"
+case $(<"$dir/.reply") in
+  'status: running') ;;
+  'status: '*) fail guest_stopped "O container $VMID está desligado." ;;
+  *) fail guest_unsupported "A máquina $VMID não é um container deste servidor." ;;
+esac
+ask exec "$VMID" -- cat /etc/os-release
+grep -qE '^ID="?(debian|ubuntu)"?$' "$dir/.reply" ||
+  fail guest_unsupported "O container $VMID não usa Debian nem Ubuntu."
+
+payload() {
+  local name
+  for name in "${required[@]}"; do printf "%s='%s'\n" "$name" "${!name}"; done
+  cat "$scripts/common.sh" "$scripts/$script"
+  # Os arquivos só definem funções. Se a transmissão for cortada, nada roda.
+  printf 'run %s </dev/null\n' "$TASK"
+}
+record() { # saída do container: sem segredos, sem códigos de terminal e com tamanho limitado
+  local line secret lines=0
+  while IFS= read -r line || [[ -n $line ]]; do
+    ((lines += 1))
+    ((lines <= 1000)) || continue
+    for secret in "${WG_PRIVATE_KEY-}" "${CF_TOKEN-}"; do
+      [[ -z $secret ]] || line=${line//"$secret"/***}
+    done
+    line=${line//[[:cntrl:]]/}
+    printf '%s\n' "${line:0:500}"
+  done >>"$dir/log"
+}
+
+mkfifo "$dir/.output" || fail failed 'Não foi possível preparar a tarefa.'
+record <"$dir/.output" &
+recorder=$!
+payload 2>/dev/null | pct exec "$VMID" -- bash -s >"$dir/.output" 2>&1 &
+child=$!
+wait "$child"
+code=$?
+child=
+wait "$recorder"
+
+# Códigos combinados com common.sh e cloudflared.sh.
+case $code in
+  0) outcome=ok ;;
+  10) outcome='failed other_tunnel'; exit 1 ;;
+  11) outcome='failed guest_unsupported'; exit 1 ;;
+  *) fail failed 'A tarefa não foi concluída.' ;;
+esac

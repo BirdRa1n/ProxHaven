@@ -1,0 +1,34 @@
+[Unit]
+Description=ProxHaven: tarefa em container (%i)
+Documentation=https://github.com/BirdRa1n/WG-Manager
+# O resultado fica em /run/proxhaven-helper/tasks/<uuid>; a unidade não precisa continuar listada.
+CollectMode=inactive-or-failed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/proxhaven-guest-task %i
+# Mesmo depois de um SIGKILL, os segredos são apagados e a falha é registrada.
+ExecStopPost=/usr/libexec/proxhaven-guest-task --cleanup %i
+TimeoutStartSec=15min
+TimeoutStopSec=20
+User=root
+UMask=0077
+
+# O pct usa o lxc-attach, que entra nos namespaces e no cgroup do container. O processo iniciado lá dentro
+# herda os filtros daqui. Por isso ficam de fora:
+# - NoNewPrivileges: impede a troca para o perfil do AppArmor do container;
+# - RestrictNamespaces, ProtectControlGroups, LockPersonality: bloqueiam a própria entrada no container;
+# - CapabilityBoundingSet restrito e SystemCallFilter: limitariam também o apt e o dpkg do container;
+# - RestrictSUIDSGID: o dpkg não instalaria pacotes com setuid;
+# - ProtectProc, PrivateDevices: o pct precisa ver os processos do container e falar com o pmxcfs.
+ProtectSystem=strict
+ReadWritePaths=/run/proxhaven-helper/tasks
+ProtectHome=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictRealtime=yes
