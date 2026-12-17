@@ -98,6 +98,15 @@ export function Used({ label, used, total, color }: { label: string; used: numbe
   );
 }
 
+const NETWORK_SCREENS = {
+  'network.rule_missing': '/network/ports',
+  'network.address_taken': '/network/ports',
+  'network.address_outside_lan': '/network/ports',
+  'network.vps_silent': '/network/vps',
+  'network.tunnel_down': '/network/cloudflare',
+  'network.legacy_running': '/network/takeover',
+};
+
 function AlertsCard({ alerts }: { alerts: Alert[] }) {
   const t = useT();
   const texts = (a: Alert): [string, string, string | null] => {
@@ -111,7 +120,19 @@ function AlertsCard({ alerts }: { alerts: Alert[] }) {
       case 'guest.should_run':
         return [t('alert.should_run', { name: a.subject }), t('alert.should_run_hint'), to];
       case 'migration.issues':
-        return [t('alert.migration', { count: a.value ?? 0 }), t('alert.migration_hint'), '/migration'];
+        return [t('alert.migration', { count: a.value ?? 0 }), t('alert.migration_hint'), '/network/takeover'];
+      case 'network.rule_missing':
+      case 'network.vps_silent':
+      case 'network.tunnel_down':
+      case 'network.address_taken':
+      case 'network.address_outside_lan':
+      case 'network.legacy_running': {
+        const key = a.code.replace('network.', 'alert.');
+        return [t(key, { name: a.subject }), t(`${key}_hint`), NETWORK_SCREENS[a.code]];
+      }
+      // Um aviso de uma versão mais nova ainda mostra de quem se trata.
+      default:
+        return [(a as Alert).subject, '', null];
     }
   };
   return (

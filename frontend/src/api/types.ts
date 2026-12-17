@@ -45,7 +45,17 @@ export interface Storage {
 }
 
 export interface Alert {
-  code: 'guest.disk_high' | 'storage.high' | 'guest.should_run' | 'migration.issues';
+  code:
+    | 'guest.disk_high'
+    | 'storage.high'
+    | 'guest.should_run'
+    | 'migration.issues'
+    | 'network.rule_missing'
+    | 'network.vps_silent'
+    | 'network.tunnel_down'
+    | 'network.address_taken'
+    | 'network.address_outside_lan'
+    | 'network.legacy_running';
   subject: string;
   value: number | null;
   guest: GuestRef | null;

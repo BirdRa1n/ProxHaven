@@ -58,7 +58,7 @@ test('alerts name the machine and link to it', async () => {
   const card = within(await screen.findByRole('region', { name: 'Avisos' }));
   expect(card.getByRole('link', { name: 'web-demo quase sem disco' }).getAttribute('href')).toBe('/machines/pve/lxc/201');
   expect(card.getByText('81% ocupado')).toBeTruthy();
-  expect(card.getByRole('link', { name: '6 divergências na migração' }).getAttribute('href')).toBe('/migration');
+  expect(card.getByRole('link', { name: '6 divergências na migração' }).getAttribute('href')).toBe('/network/takeover');
 });
 
 test('many ports are summarized in the table', async () => {

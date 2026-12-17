@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 import { ApiError, api, guestPath } from '../api/client';
 import { useGuestHistory } from '../api/history';
 import { useOverview } from '../api/live';
+import { useSession } from '../api/session';
 import type { External, Guest as GuestData, GuestKind, GuestPage, GuestRef } from '../api/types';
 import { Area } from '../charts/Area';
 import { Bars } from '../charts/Bars';
@@ -16,7 +17,9 @@ import { COLORS } from '../ui/colors';
 import { isGuestKind } from './guestKind';
 import { openPorts } from './Machines';
 import { PowerButtons, PowerStatus, usePower } from './Power';
+import { GuestNetwork } from './network/GuestNetwork';
 import { Removed } from './Removed';
+import { webAddress } from './webAddress';
 
 export function Guest() {
   const { node = '', kind = '', vmid = '' } = useParams();
@@ -50,6 +53,7 @@ function usePage(node: string, kind: GuestKind, vmid: number, running: boolean |
 function GuestView({ node, kind, vmid }: GuestRef) {
   const t = useT();
   const { data } = useOverview();
+  const { me } = useSession();
   const live = data?.guests.find((g) => g.node === node && g.kind === kind && g.vmid === vmid);
   const { page, error, retry } = usePage(node, kind, vmid, live?.running);
   const history = useGuestHistory(node, kind, vmid);
@@ -87,6 +91,7 @@ function GuestView({ node, kind, vmid }: GuestRef) {
           <ResourcesCard guest={guest} />
         </div>
       </div>
+      {me.capabilities.admin && !guest.template && <GuestNetwork guest={guest} ip={live?.ip ?? page.detail.ip} />}
       <div className="row">
         <ChartCard title={t('metric.cpu')} history={history}>
           {(samples) => (
@@ -133,12 +138,6 @@ function AddressCard({ guest, ip: known, page, external }: { guest: GuestData; i
       </dl>
     </Card>
   );
-}
-
-/** Endereço seguro para abrir, ou nada quando não é uma página. O WG Manager guarda só o domínio. */
-function webAddress(url: string): string | undefined {
-  if (/^https?:\/\//i.test(url)) return url;
-  return /^[\w-]+(\.[\w-]+)+(\/|$)/.test(url) ? `https://${url}` : undefined;
 }
 
 function Exposure({ external, vmid }: { external: External; vmid: number }) {

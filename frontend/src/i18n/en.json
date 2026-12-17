@@ -90,7 +90,19 @@
     "should_run_hint": "It should start with the server",
     "migration_one": "{{count}} migration mismatch",
     "migration_other": "{{count}} migration mismatches",
-    "migration_hint": "Between WG Manager and the server"
+    "migration_hint": "Between WG Manager and the server",
+    "rule_missing": "Port {{name}} is not working",
+    "rule_missing_hint": "The rule is gone from the VPS or the server",
+    "vps_silent": "{{name}} does not answer",
+    "vps_silent_hint": "The VPS may be off or offline",
+    "tunnel_down": "Tunnel {{name}} is down",
+    "tunnel_down_hint": "Its addresses do not open",
+    "address_taken": "Another machine has the address of {{name}}",
+    "address_taken_hint": "Check where the ports lead",
+    "address_outside_lan": "{{name}} moved to an address outside the local network",
+    "address_outside_lan_hint": "The port stays on the previous address",
+    "legacy_running": "{{name}} was started again",
+    "legacy_running_hint": "Two panels should not change the same network"
   },
   "access": {
     "lan": "Local network only",
@@ -250,7 +262,7 @@
       "unsupported": "The WG Manager database is from a version ProxHaven does not recognize."
     },
     "request": {
-      "invalid": "Invalid request."
+      "invalid": "Some field has a value ProxHaven does not accept. Check it and try again."
     },
     "not_found": "Not found.",
     "internal": "Something failed in ProxHaven. Check the service log.",
@@ -472,6 +484,106 @@
       "log": "See progress"
     },
     "read_only_halfway": "The WG Manager switch is halfway through. Finish the steps to change the network from here.",
-    "read_only_link_halfway": "Continue the switch"
+    "read_only_link_halfway": "Continue the switch",
+    "cf": {
+      "intro": "Cloudflare takes an address of yours, such as app.yourdomain.com, to a program at home without opening ports.",
+      "accounts": "Accounts",
+      "no_accounts": "No account added. Add one to see and create tunnels.",
+      "add_account": "Add account",
+      "account_name": "Account name",
+      "account_name_hint": "Just so you recognize it here.",
+      "account_id": "Account ID",
+      "account_id_hint": "It is in the Cloudflare website address after you sign in: dash.cloudflare.com/ID.",
+      "token": "API token",
+      "token_hint": "In Cloudflare, open My Profile > API Tokens and create a token with the permissions Account > Cloudflare Tunnel > Edit and Zone > DNS > Edit. It is stored encrypted on this server and never shown again.",
+      "token_ok": "Token has the right permissions",
+      "token_missing": "Missing permissions",
+      "token_unchecked": "Not checked yet",
+      "missing_hint": "Edit this token on the Cloudflare website and add:",
+      "grant": {
+        "tunnels": "Account > Cloudflare Tunnel > Edit. Without it, tunnels cannot be changed.",
+        "dns": "Zone > DNS > Edit. Without it, new addresses do not open until you create the DNS record by hand."
+      },
+      "remove_account": "Remove the account {{name}}?",
+      "remove_account_text": "The token is deleted from this server and the account's tunnels leave the panel. Nothing changes in Cloudflare: the addresses keep working.",
+      "create_tunnel": "Create tunnel",
+      "no_tunnels": "No tunnels in these accounts.",
+      "account": "Account",
+      "tunnel_name": "Tunnel name",
+      "later": "Decide later",
+      "create_hint": "The tunnel links Cloudflare to one of your machines. After creating it, install its program, cloudflared, on the machine.",
+      "state": {
+        "healthy": "Active",
+        "degraded": "Unstable",
+        "down": "Down",
+        "inactive": "Never connected",
+        "unknown": "Unknown state"
+      },
+      "help": {
+        "degraded": "Some connections to Cloudflare dropped. The addresses may fail at times.",
+        "down": "cloudflared is not connected, so the addresses do not open. Check that the machine is on and online.",
+        "inactive": "cloudflared has not been installed or started on any machine yet.",
+        "unknown": "Cloudflare did not say whether this tunnel works."
+      },
+      "place_guest": "Runs on {{name}}",
+      "place_host": "Runs on the Proxmox server",
+      "place_unknown": "The panel does not know which machine this tunnel runs on.",
+      "found": "Found in your Cloudflare account. Say where it runs to manage it here.",
+      "adopt": "Say where it runs",
+      "adopt_title": "Where does the tunnel {{name}} run?",
+      "adopt_hint": "This only organizes the panel. The tunnel is not changed.",
+      "elsewhere": "Somewhere else, or not sure",
+      "install": "Install on {{name}}",
+      "replace_title": "Replace the tunnel on {{name}}?",
+      "replace_text": "{{name}} already uses another tunnel: {{other}}. If you replace it, that tunnel's addresses stop opening.",
+      "replace": "Replace",
+      "remove_tunnel": "Remove tunnel",
+      "remove_tunnel_named": "Remove tunnel {{name}}",
+      "remove_tunnel_title": "Remove the tunnel {{name}}?",
+      "remove_tunnel_text": "The tunnel is deleted in Cloudflare and its program is stopped on the machine. This cannot be undone.",
+      "remove_tunnel_hint": "Remove the addresses before removing the tunnel.",
+      "no_routes": "No addresses in this tunnel.",
+      "add_route": "Add address",
+      "edit_route": "Edit {{host}}",
+      "remove_route": "Remove {{host}}",
+      "leads_to": "Leads to {{service}}",
+      "outside": "Created outside the panel",
+      "shadowed": "Duplicate: an identical one comes first in this tunnel, so this one is never used. Delete the duplicate on the Cloudflare website.",
+      "not_editable": "The panel cannot edit this type of service. Change it on the Cloudflare website.",
+      "dns": {
+        "missing": "The DNS record is missing, so this address does not open.",
+        "elsewhere": "This address's DNS points to {{to}}, not to this tunnel.",
+        "unknown": "This address's DNS could not be checked."
+      },
+      "fix_dns": "Fix the DNS",
+      "fix_dns_named": "Fix the DNS of {{host}}",
+      "fix_dns_title": "Change the DNS of {{host}}?",
+      "fix_dns_text": "Today it points to {{to}}. After the change, whoever opens the address reaches this tunnel, and what works at the current place no longer opens through it.",
+      "fix_dns_action": "Change the DNS",
+      "route_title": "Add an address to {{name}}",
+      "public_host": "Public address",
+      "public_host_hint": "A domain in your Cloudflare account, such as app.yourdomain.com.",
+      "scheme": "Type",
+      "service_host": "Where the program answers",
+      "service_host_hint": "localhost is the same machine the tunnel runs on.",
+      "service_port": "Program port",
+      "dns_warning": "{{host}} currently points to {{to}}. Nothing was changed yet. If you replace it, what works there no longer opens through this address.",
+      "dns_submit": "Change the DNS and save",
+      "remove_route_title": "Remove {{host}}?",
+      "remove_route_text": "The address stops opening right away. The program on the machine keeps running.",
+      "outside_confirm": "I understand this address was created outside ProxHaven and another program may depend on it."
+    },
+    "own": {
+      "no_tunnel": "This machine is not in any WireGuard tunnel. Ports reach it through the server.",
+      "wireguard": "WireGuard tunnels",
+      "member": "{{vps}}, {{address}}",
+      "no_cloudflare": "No Cloudflare tunnel on this machine.",
+      "remove_wireguard": "Remove WireGuard",
+      "remove_wireguard_title": "Remove WireGuard from {{name}}?",
+      "remove_wireguard_text": "The machine leaves the tunnel. Ports that go straight to it stop working.",
+      "remove_cloudflared": "Remove cloudflared",
+      "remove_cloudflared_title": "Remove cloudflared from {{name}}?",
+      "remove_cloudflared_text": "The tunnel's addresses stop opening. The tunnel stays in Cloudflare and can be installed again."
+    }
   }
 }

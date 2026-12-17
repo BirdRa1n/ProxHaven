@@ -90,7 +90,19 @@
     "should_run_hint": "Deveria ligar junto com o servidor",
     "migration_one": "{{count}} divergência na migração",
     "migration_other": "{{count}} divergências na migração",
-    "migration_hint": "Entre o WG Manager e o servidor"
+    "migration_hint": "Entre o WG Manager e o servidor",
+    "rule_missing": "A porta {{name}} não está funcionando",
+    "rule_missing_hint": "A regra sumiu da VPS ou do servidor",
+    "vps_silent": "{{name}} não responde",
+    "vps_silent_hint": "A VPS pode estar desligada ou sem internet",
+    "tunnel_down": "Túnel {{name}} parado",
+    "tunnel_down_hint": "Os endereços dele não abrem",
+    "address_taken": "O endereço de {{name}} está com outra máquina",
+    "address_taken_hint": "Confira o destino das portas",
+    "address_outside_lan": "{{name}} mudou para um endereço fora da rede local",
+    "address_outside_lan_hint": "A porta continua no endereço anterior",
+    "legacy_running": "O {{name}} foi ligado de novo",
+    "legacy_running_hint": "Dois painéis não devem alterar a mesma rede"
   },
   "access": {
     "lan": "Só na rede local",
@@ -250,7 +262,7 @@
       "unsupported": "O banco do WG Manager é de uma versão que o ProxHaven não reconhece."
     },
     "request": {
-      "invalid": "Pedido inválido."
+      "invalid": "Algum campo tem um valor que o ProxHaven não aceita. Confira e tente de novo."
     },
     "not_found": "Não encontrado.",
     "internal": "Algo falhou no ProxHaven. Veja o log do serviço.",
@@ -472,6 +484,106 @@
       "log": "Ver o andamento"
     },
     "read_only_halfway": "A troca do WG Manager está no meio do caminho. Termine as etapas para poder alterar a rede por aqui.",
-    "read_only_link_halfway": "Continuar a troca"
+    "read_only_link_halfway": "Continuar a troca",
+    "cf": {
+      "intro": "O Cloudflare leva um endereço seu, como app.seudominio.com, até um programa em casa, sem precisar abrir portas.",
+      "accounts": "Contas",
+      "no_accounts": "Nenhuma conta adicionada. Adicione uma para ver e criar túneis.",
+      "add_account": "Adicionar conta",
+      "account_name": "Nome da conta",
+      "account_name_hint": "Só para você reconhecer aqui.",
+      "account_id": "ID da conta",
+      "account_id_hint": "Aparece no endereço do site do Cloudflare depois de entrar: dash.cloudflare.com/ID.",
+      "token": "Token da API",
+      "token_hint": "No Cloudflare, abra Meu perfil > Tokens da API e crie um token com as permissões Conta > Cloudflare Tunnel > Editar e Zona > DNS > Editar. Ele fica criptografado neste servidor e nunca mais é mostrado.",
+      "token_ok": "Token com as permissões certas",
+      "token_missing": "Faltam permissões",
+      "token_unchecked": "Ainda não conferido",
+      "missing_hint": "Edite este token no site do Cloudflare e acrescente:",
+      "grant": {
+        "tunnels": "Conta > Cloudflare Tunnel > Editar. Sem ela, não dá para alterar túneis.",
+        "dns": "Zona > DNS > Editar. Sem ela, endereços novos não abrem até você criar o DNS à mão."
+      },
+      "remove_account": "Remover a conta {{name}}?",
+      "remove_account_text": "O token é apagado deste servidor e os túneis da conta saem do painel. No Cloudflare nada muda: os endereços continuam funcionando.",
+      "create_tunnel": "Criar túnel",
+      "no_tunnels": "Nenhum túnel nestas contas.",
+      "account": "Conta",
+      "tunnel_name": "Nome do túnel",
+      "later": "Decidir depois",
+      "create_hint": "O túnel liga o Cloudflare a uma máquina sua. Depois de criar, instale o programa dele, o cloudflared, na máquina.",
+      "state": {
+        "healthy": "Ativo",
+        "degraded": "Instável",
+        "down": "Parado",
+        "inactive": "Nunca conectou",
+        "unknown": "Estado desconhecido"
+      },
+      "help": {
+        "degraded": "Algumas conexões com o Cloudflare caíram. Os endereços podem falhar às vezes.",
+        "down": "O cloudflared não está conectado, então os endereços não abrem. Veja se a máquina está ligada e com internet.",
+        "inactive": "O cloudflared ainda não foi instalado ou ligado em nenhuma máquina.",
+        "unknown": "O Cloudflare não informou se este túnel funciona."
+      },
+      "place_guest": "Roda em {{name}}",
+      "place_host": "Roda no servidor Proxmox",
+      "place_unknown": "O painel não sabe em qual máquina este túnel roda.",
+      "found": "Encontrado na sua conta do Cloudflare. Diga onde ele roda para cuidar dele por aqui.",
+      "adopt": "Dizer onde ele roda",
+      "adopt_title": "Onde roda o túnel {{name}}?",
+      "adopt_hint": "Isso só organiza o painel. O túnel não é alterado.",
+      "elsewhere": "Em outro lugar, ou não sei",
+      "install": "Instalar em {{name}}",
+      "replace_title": "Substituir o túnel de {{name}}?",
+      "replace_text": "{{name}} já usa outro túnel: {{other}}. Se substituir, os endereços daquele túnel param de abrir.",
+      "replace": "Substituir",
+      "remove_tunnel": "Remover túnel",
+      "remove_tunnel_named": "Remover túnel {{name}}",
+      "remove_tunnel_title": "Remover o túnel {{name}}?",
+      "remove_tunnel_text": "O túnel é apagado no Cloudflare e o programa dele é parado na máquina. Não dá para desfazer.",
+      "remove_tunnel_hint": "Remova os endereços antes de remover o túnel.",
+      "no_routes": "Nenhum endereço neste túnel.",
+      "add_route": "Adicionar endereço",
+      "edit_route": "Editar {{host}}",
+      "remove_route": "Remover {{host}}",
+      "leads_to": "Leva para {{service}}",
+      "outside": "Criado fora do painel",
+      "shadowed": "Repetido: outro igual vem antes neste túnel, então este nunca é usado. Apague o repetido no site do Cloudflare.",
+      "not_editable": "O painel não sabe editar este tipo de serviço. Altere no site do Cloudflare.",
+      "dns": {
+        "missing": "Falta o registro de DNS, então este endereço não abre.",
+        "elsewhere": "O DNS deste endereço aponta para {{to}}, e não para este túnel.",
+        "unknown": "Não foi possível conferir o DNS deste endereço."
+      },
+      "fix_dns": "Corrigir o DNS",
+      "fix_dns_named": "Corrigir o DNS de {{host}}",
+      "fix_dns_title": "Trocar o DNS de {{host}}?",
+      "fix_dns_text": "Hoje ele aponta para {{to}}. Depois da troca, quem abrir o endereço chega a este túnel, e o que funciona no lugar atual deixa de abrir por ele.",
+      "fix_dns_action": "Trocar o DNS",
+      "route_title": "Adicionar um endereço a {{name}}",
+      "public_host": "Endereço público",
+      "public_host_hint": "Um domínio da sua conta do Cloudflare, como app.seudominio.com.",
+      "scheme": "Tipo",
+      "service_host": "Onde o programa responde",
+      "service_host_hint": "localhost é a própria máquina em que o túnel roda.",
+      "service_port": "Porta do programa",
+      "dns_warning": "{{host}} hoje aponta para {{to}}. Nada foi alterado ainda. Se trocar, o que funciona lá deixa de abrir por este endereço.",
+      "dns_submit": "Trocar o DNS e salvar",
+      "remove_route_title": "Remover {{host}}?",
+      "remove_route_text": "O endereço deixa de abrir na hora. O programa na máquina continua funcionando.",
+      "outside_confirm": "Entendi que este endereço foi criado fora do ProxHaven e que outro programa pode depender dele."
+    },
+    "own": {
+      "no_tunnel": "Esta máquina não está em nenhum túnel WireGuard. As portas chegam até ela passando pelo servidor.",
+      "wireguard": "Túneis WireGuard",
+      "member": "{{vps}}, {{address}}",
+      "no_cloudflare": "Nenhum túnel do Cloudflare nesta máquina.",
+      "remove_wireguard": "Remover WireGuard",
+      "remove_wireguard_title": "Remover o WireGuard de {{name}}?",
+      "remove_wireguard_text": "A máquina sai do túnel. Portas com caminho direto para ela deixam de funcionar.",
+      "remove_cloudflared": "Remover cloudflared",
+      "remove_cloudflared_title": "Remover o cloudflared de {{name}}?",
+      "remove_cloudflared_text": "Os endereços do túnel param de abrir. O túnel continua no Cloudflare e pode ser instalado de novo."
+    }
   }
 }

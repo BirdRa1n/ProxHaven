@@ -45,11 +45,11 @@ export function Working() {
 }
 
 /** Botão que faz uma mudança na hora, com o resultado logo abaixo. */
-export function OpButton({ net, op, primary, children }: { net: Network; op: NetOp; primary?: boolean; children: ReactNode }) {
+export function OpButton({ net, op, primary, label, children }: { net: Network; op: NetOp; primary?: boolean; label?: string; children: ReactNode }) {
   const { busy, error, run } = useRun(net);
   return (
     <>
-      <Button variant={primary ? 'primary' : 'secondary'} disabled={busy} onClick={() => void run(op)}>
+      <Button variant={primary ? 'primary' : 'secondary'} disabled={busy} aria-label={label} onClick={() => void run(op)}>
         {children}
       </Button>
       {busy && <Working />}
