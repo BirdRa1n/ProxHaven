@@ -31,6 +31,51 @@ impl ForeignRule {
     }
 }
 
+/// Painel dono das cadeias.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Owner {
+    ProxHaven,
+    /// WG Manager
+    Legacy,
+}
+
+impl Owner {
+    /// Tabela, cadeia do sistema e cadeia do painel.
+    fn hooks(self) -> [(&'static str, &'static str, &'static str); 3] {
+        match self {
+            Self::ProxHaven => {
+                [("filter", "FORWARD", FORWARD), ("nat", "PREROUTING", PRE), ("nat", "POSTROUTING", POST)]
+            }
+            Self::Legacy => {
+                [("filter", "FORWARD", "WGM-FWD"), ("nat", "PREROUTING", "WGM-PRE"), ("nat", "POSTROUTING", "WGM-POST")]
+            }
+        }
+    }
+}
+
+/// Entrada de `iptables-restore --noflush` que liga as cadeias de um dono e desliga as do outro.
+///
+/// Só vale para a máquina no estado lido: remover um gancho que não existe faz a operação falhar.
+pub fn hooks_input(now: &Snapshot, owner: Option<Owner>) -> String {
+    let mut text = String::new();
+    for table in ["filter", "nat"] {
+        text.push_str(&format!("*{table}\n"));
+        let hooks =
+            || [Owner::ProxHaven, Owner::Legacy].into_iter().flat_map(Owner::hooks).filter(|(t, ..)| *t == table);
+        for (_, chain, to) in hooks() {
+            let hook = format!("{chain} -j {to}");
+            for _ in now.chain(chain).filter(|line| line.strip_prefix("-A ") == Some(hook.as_str())) {
+                text.push_str(&format!("-D {hook}\n"));
+            }
+        }
+        for (_, chain, to) in owner.into_iter().flat_map(Owner::hooks).filter(|(t, ..)| *t == table) {
+            text.push_str(&format!("-I {chain} 1 -j {to}\n"));
+        }
+        text.push_str("COMMIT\n");
+    }
+    text
+}
+
 /// O que existe de fato em uma máquina, lido do `iptables-save`.
 #[derive(Debug, Clone, Default)]
 pub struct Snapshot {
@@ -38,6 +83,7 @@ pub struct Snapshot {
     rules: Vec<String>,
     ours: HashSet<String>,
     foreign: Vec<ForeignRule>,
+    legacy: bool,
 }
 
 impl Snapshot {
@@ -47,6 +93,8 @@ impl Snapshot {
         for line in iptables_save.lines().map(str::trim) {
             if let Some(name) = line.strip_prefix('*') {
                 table = name;
+            } else if line.starts_with(":WGM-") {
+                snapshot.legacy = true;
             } else if line.starts_with("-A ") && matches!(table, "nat" | "filter") {
                 snapshot.rules.push(line.to_owned());
                 if line.starts_with("-A PXH-") {
@@ -56,6 +104,40 @@ impl Snapshot {
             }
         }
         snapshot
+    }
+
+    /// Lê as cadeias do outro painel como se fossem as nossas, para comparar com o que esperamos.
+    pub fn parse_as(iptables_save: &str, owner: Owner) -> Self {
+        match owner {
+            Owner::ProxHaven => Self::parse(iptables_save),
+            Owner::Legacy => {
+                let others = iptables_save.lines().filter(|line| !line.contains("PXH-"));
+                let renamed: Vec<_> = others.map(|l| l.replace("WGM-", "PXH-").replace("wgm:", "pxh:")).collect();
+                Self::parse(&renamed.join("\n"))
+            }
+        }
+    }
+
+    /// Painel cujas cadeias estão ligadas. `None` se nenhuma estiver ou se os ganchos estiverem misturados.
+    pub fn owner(&self) -> Option<Owner> {
+        let linked = |owner: Owner, all: bool| {
+            let mut hooks = owner.hooks().into_iter().map(|(_, chain, to)| {
+                let hook = format!("-A {chain} -j {to}");
+                self.chain(chain).any(|line| line == hook)
+            });
+            if all { hooks.all(|found| found) } else { hooks.any(|found| found) }
+        };
+        let only = |owner, other| linked(owner, true) && !linked(other, false);
+        match () {
+            () if only(Owner::ProxHaven, Owner::Legacy) => Some(Owner::ProxHaven),
+            () if only(Owner::Legacy, Owner::ProxHaven) => Some(Owner::Legacy),
+            () => None,
+        }
+    }
+
+    /// As cadeias do WG Manager existem, ligadas ou não.
+    pub fn has_legacy(&self) -> bool {
+        self.legacy
     }
 
     /// Linhas de uma cadeia, na ordem em que valem.
