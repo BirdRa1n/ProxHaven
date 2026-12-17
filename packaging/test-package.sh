@@ -4,6 +4,9 @@ set -euo pipefail
 deb=$(realpath "$1")
 [[ ! -d /etc/pve ]] || { echo "não execute em um servidor Proxmox" >&2; exit 1; }
 
+# Sem o dpkg-dev, o cargo-deb omite em silêncio as bibliotecas de que os binários precisam.
+dpkg-deb -f "$deb" Depends | grep -q libc6
+
 apt-get install -y --no-install-recommends "$deb" curl iptables systemd
 systemd-analyze verify /usr/lib/systemd/system/proxhaven-{helper,web}.service
 test ! -e /etc/proxhaven/config.toml
