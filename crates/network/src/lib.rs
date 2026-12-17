@@ -2,6 +2,7 @@
 //!
 //! Nada aqui acessa arquivos, rede ou processos.
 
+pub mod follow;
 mod rules;
 mod state;
 mod types;
