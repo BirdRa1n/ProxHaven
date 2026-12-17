@@ -31,6 +31,10 @@
 4. **Porta coberta por uma regra antiga com lista ou faixa (`--dports 8010,8011`, `8000:8100`)**: conta como ocupada. Tarefa 5.
 5. **Token do Cloudflare sem permissão de DNS**: o túnel muda, mas o DNS não; mostrar o que falta e permitir repetir sem duplicar. Tarefa 9.
 
+## Contrato comum
+
+Os tipos trocados entre helper, web e interface estão em `crates/protocol/src/network.rs` e `crates/network/src/types.rs`, e **prevalecem sobre os esboços das tarefas**. A API web tem só duas rotas: `GET /api/network` (devolve `NetworkView`) e `POST /api/network` (recebe `NetworkRequest`, com a revisão no corpo, e devolve `NetReply`). Elas substituem a lista de rotas e o `If-Match` da tarefa 12. O cliente do Cloudflare fica em um crate próprio, `cloudflare`.
+
 ## Estrutura de arquivos
 
 ```

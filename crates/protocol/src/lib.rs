@@ -3,6 +3,8 @@
 //! A lista de operações é fechada: não existe "executar comando". Cada conexão leva um pedido e
 //! uma resposta, em quadros de tamanho (`u32`, big-endian) seguido de JSON.
 
+pub mod network;
+
 use std::path::PathBuf;
 use std::time::Duration;
 use std::{fmt, io};

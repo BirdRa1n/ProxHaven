@@ -13,6 +13,7 @@ publish = false
 [workspace.dependencies]
 axum = { version = "0.8.9", default-features = false, features = ["http1", "http2", "json", "original-uri", "query", "tokio", "ws"] }
 axum-server = { version = "0.9.2", default-features = false, features = ["tls-rustls-no-provider"] }
+base64 = "0.22"
 futures-util = "0.3.34"
 hyper = { version = "1", features = ["http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
@@ -40,6 +41,7 @@ zeroize = "1.8"
 
 helper = { path = "crates/helper" }
 legacy = { path = "crates/legacy" }
+network = { path = "crates/network" }
 protocol = { path = "crates/protocol" }
 pve-client = { path = "crates/pve-client" }
 pve-mock = { path = "crates/pve-mock" }
