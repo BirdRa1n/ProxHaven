@@ -194,7 +194,13 @@ async fn read_legacy(state: &AppState, ticket: &Ticket) -> Result<LegacyData, Ap
 }
 
 fn known_guests(guests: &[GuestRow]) -> Vec<KnownGuest> {
-    let known = |g: &GuestRow| KnownGuest { vmid: g.guest.id.vmid, name: g.guest.name.clone(), ip: g.ip.clone() };
+    // Os endereços de WireGuard vêm do banco do WG Manager, que o relatório já consulta.
+    let known = |g: &GuestRow| KnownGuest {
+        vmid: g.guest.id.vmid,
+        name: g.guest.name.clone(),
+        ip: g.ip.clone(),
+        wg_ips: Vec::new(),
+    };
     guests.iter().map(known).collect()
 }
 

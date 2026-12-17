@@ -22,7 +22,12 @@ fn load(extra: &str) -> LegacyData {
 
 fn guests() -> Vec<KnownGuest> {
     (201..=206)
-        .map(|vmid| KnownGuest { vmid, name: format!("ct-{vmid}"), ip: (vmid == 201).then(|| "192.0.2.21".to_owned()) })
+        .map(|vmid| KnownGuest {
+            vmid,
+            name: format!("ct-{vmid}"),
+            ip: (vmid == 201).then(|| "192.0.2.21".to_owned()),
+            wg_ips: if vmid == 206 { vec!["10.20.0.6".to_owned()] } else { Vec::new() },
+        })
         .collect()
 }
 
@@ -104,6 +109,91 @@ fn unknown_target() {
     assert_eq!(issues(&rule("10.10.0.3", "NULL"), ""), [], "endereço do container na VPN");
     assert_eq!(issues(&rule("192.0.2.21", "NULL"), ""), [], "endereço atual de uma máquina");
     assert_eq!(issues(&rule("10.10.0.5", "202"), ""), [], "máquina informada na regra");
+}
+
+#[test]
+fn known_wireguard_address_is_not_unknown() {
+    let extra = "INSERT INTO port_rules (port, protocol, target_ip, enabled) VALUES (8010, 'tcp', '10.20.0.6', 1);";
+    assert_eq!(issues(extra, ""), []);
+}
+
+#[test]
+fn address_linked_by_another_rule_is_not_unknown() {
+    let pair = |vmid| {
+        format!(
+            "INSERT INTO port_rules (port, vmid, protocol, target_ip, enabled) VALUES
+               (8010, {vmid}, 'tcp', '10.10.0.5', 0), (8011, NULL, 'udp', '10.10.0.5', 1);"
+        )
+    };
+    assert_eq!(issues(&pair(202), ""), []);
+    let unknown = |port| Issue::UnknownTarget { port, target: "10.10.0.5".into() };
+    assert_eq!(issues(&pair(999), ""), [unknown(8010), unknown(8011)], "a máquina da outra regra não existe mais");
+}
+
+fn different(port: u16, registered: &str, active: &str) -> Issue {
+    let (registered, active) = (registered.into(), active.into());
+    Issue::HostRuleDifferentTarget { port, protocol: Proto::Tcp, registered, active }
+}
+
+#[test]
+fn host_rule_with_another_target() {
+    let nat = |port, target| format!("-A PREROUTING -p tcp -m tcp --dport {port} -j DNAT --to-destination {target}\n");
+    let found = issues("", &nat("20001", "192.0.2.99:20001"));
+    assert_eq!(found, [different(20001, "192.0.2.21:20001", "192.0.2.99:20001")], "outro endereço");
+    let found = issues("", &nat("20001", "192.0.2.21:80"));
+    assert_eq!(found, [different(20001, "192.0.2.21:20001", "192.0.2.21:80")], "outra porta de destino");
+    let found = issues("", &nat("20012", "192.0.2.99:20012"));
+    assert_eq!(found, [different(20012, "192.0.2.21:20012", "192.0.2.99:20012")], "não é sobra da regra desativada");
+    let twice = nat("20001", "192.0.2.99:20001").repeat(2);
+    assert_eq!(issues("", &twice).len(), 1, "regra repetida no servidor");
+
+    assert_eq!(issues("", &nat("20001", "192.0.2.21")), [], "sem porta, mantém a original");
+    assert_eq!(issues("", &nat("20001:20003", "192.0.2.21:20001-20003")), [], "faixa");
+    let found = issues("", &nat("20001:20002", "192.0.2.21:20002"));
+    assert_eq!(found, [different(20001, "192.0.2.21:20001", "192.0.2.21:20002")], "só a porta que difere");
+}
+
+#[test]
+fn leftover_with_the_port_taken_by_another_target() {
+    let extra = "INSERT INTO port_rules (port, vps_id, vmid, protocol, target_ip, enabled) VALUES (20012, 2, 202, 'tcp', '192.0.2.22', 1);";
+    let nat = "-A WGM-PRE -p tcp -m tcp --dport 20012 -j DNAT --to-destination 192.0.2.22:20012\n\
+               -A PREROUTING -p tcp -m tcp --dport 20012 -j DNAT --to-destination 192.0.2.21:20012";
+    assert_eq!(issues(extra, nat), [Issue::DisabledButActiveOnHost { port: 20012, protocol: Proto::Tcp }]);
+}
+
+#[test]
+fn rule_without_target_is_not_compared() {
+    let extra = "INSERT INTO port_rules (port, lxc_id, protocol, enabled) VALUES (7000, 1, 'tcp', 1);";
+    let nat = "-A PREROUTING -p tcp -m tcp --dport 7000 -j DNAT --to-destination 192.0.2.99:7000";
+    assert_eq!(issues(extra, nat), []);
+}
+
+#[test]
+fn route_without_tunnel() {
+    let extra = "PRAGMA foreign_keys = OFF;
+        INSERT INTO cf_routes (tunnel_id, public_url, service) VALUES (99, 'solta.example.com', 'http://x');";
+    assert_eq!(issues(extra, ""), [Issue::RouteWithoutTunnel { url: "solta.example.com".into() }]);
+}
+
+#[test]
+fn new_issues_follow_the_wire_format() {
+    let json = |issue: Issue| serde_json::to_value(issue).unwrap();
+    assert_eq!(
+        json(different(80, "192.0.2.1:80", "192.0.2.2:80")),
+        serde_json::json!({
+            "code": "host_rule_different_target", "port": 80, "protocol": "tcp",
+            "registered": "192.0.2.1:80", "active": "192.0.2.2:80"
+        })
+    );
+    assert_eq!(
+        json(Issue::RouteWithoutTunnel { url: "a.example.com".into() }),
+        serde_json::json!({ "code": "route_without_tunnel", "url": "a.example.com" })
+    );
+}
+
+#[test]
+fn rule_without_state_is_off_like_in_the_wg_manager() {
+    assert!(!load("UPDATE port_rules SET enabled = NULL WHERE id = 1;").rules[0].enabled);
 }
 
 #[test]

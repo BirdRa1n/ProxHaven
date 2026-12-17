@@ -1,17 +1,23 @@
 //! Leitura do banco do WG Manager e relatório de migração.
 //!
-//! Nada aqui altera o banco original nem carrega segredos: chaves e tokens viram "presente" ou
-//! "ausente" já na consulta.
+//! Nada aqui altera o banco original. [`read`] não carrega segredos: chaves e tokens viram "presente"
+//! ou "ausente" já na consulta. Só [`read_secrets`] e [`read_ssh_key`] os leem, para assumir a
+//! configuração.
 
 mod nat;
 mod reader;
 mod report;
+mod secrets;
 
 use serde::{Deserialize, Serialize};
 
 pub use nat::parse_nat;
 pub use reader::{read, snapshot};
 pub use report::{Count, Entity, Issue, KnownGuest, MigrationReport, report};
+pub use secrets::{
+    CredentialSetup, GuestSetup, KeyError, LegacySetup, Mode, RuleSetup, RuleSource, Secret, TunnelSetup, VpsSetup,
+    read_secrets, read_ssh_key,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum LegacyError {
