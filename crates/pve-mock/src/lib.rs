@@ -112,3 +112,8 @@ impl MockPve {
 pub fn self_signed() -> rcgen::CertifiedKey<rcgen::KeyPair> {
     rcgen::generate_simple_self_signed(vec!["localhost".into(), "127.0.0.1".into()]).expect("gerar certificado")
 }
+
+/// Certificado em PEM, como o Proxmox guarda em disco.
+pub fn pem(der: &[u8]) -> String {
+    pem::encode(&pem::Pem::new("CERTIFICATE", der))
+}

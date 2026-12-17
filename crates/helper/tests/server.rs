@@ -39,7 +39,7 @@ async fn returns_the_proxmox_certificate() {
 async fn custom_certificate_wins() {
     let fx = start(|_| {}).await;
     let custom = pve_mock::self_signed().cert.der().to_vec();
-    std::fs::write(fx.dir.path().join("pveproxy-ssl.pem"), common::pem(&custom)).unwrap();
+    std::fs::write(fx.dir.path().join("pveproxy-ssl.pem"), pve_mock::pem(&custom)).unwrap();
     let reply = fx.client.call(Request::ProxmoxCertificate).await.unwrap();
     assert_eq!(reply, Response::Certificate { leaf_der: custom });
 }

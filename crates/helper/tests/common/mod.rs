@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use helper::Config;
 use protocol::{HelperClient, Request, Response, TicketWire};
 use pve_client::{Login, PveClient, Secret};
-use pve_mock::{MockPve, PASSWORD};
+use pve_mock::{MockPve, PASSWORD, pem};
 use tempfile::TempDir;
 
 pub struct Fixture {
@@ -52,17 +52,4 @@ impl Fixture {
     pub async fn legacy(&self, user: &str) -> Response {
         self.client.call(Request::LegacySnapshot { auth: self.auth(user).await }).await.unwrap()
     }
-}
-
-pub fn pem(der: &[u8]) -> String {
-    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut text = String::new();
-    for chunk in der.chunks(3) {
-        let n = (0..3).fold(0u32, |n, i| n << 8 | u32::from(*chunk.get(i).unwrap_or(&0)));
-        for i in 0..4 {
-            text.push(if i <= chunk.len() { TABLE[(n >> (18 - 6 * i)) as usize & 63] as char } else { '=' });
-        }
-    }
-    let lines: Vec<&str> = text.as_bytes().chunks(64).map(|l| std::str::from_utf8(l).unwrap()).collect();
-    format!("-----BEGIN CERTIFICATE-----\n{}\n-----END CERTIFICATE-----\n", lines.join("\n"))
 }

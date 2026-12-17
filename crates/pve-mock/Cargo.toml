@@ -15,6 +15,7 @@ workspace = true
 axum.workspace = true
 axum-server.workspace = true
 hyper.workspace = true
+pem.workspace = true
 percent-encoding.workspace = true
 rcgen.workspace = true
 rustls.workspace = true
