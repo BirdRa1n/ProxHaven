@@ -12,20 +12,26 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+aws-lc-rs.workspace = true
+base64.workspace = true
 legacy.workspace = true
+network.workspace = true
 protocol.workspace = true
 pve-client.workspace = true
+rusqlite.workspace = true
 rustls.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
+thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 url.workspace = true
+zeroize.workspace = true
 
 [dev-dependencies]
 pve-mock.workspace = true
-rusqlite.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 
 [[bin]]

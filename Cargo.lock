@@ -612,18 +612,24 @@ dependencies = [
 name = "helper"
 version = "0.1.0"
 dependencies = [
+ "aws-lc-rs",
+ "base64 0.22.1",
  "legacy",
+ "network",
  "protocol",
  "pve-client",
  "pve-mock",
  "rusqlite",
  "rustls",
+ "serde",
  "serde_json",
  "tempfile",
+ "thiserror",
  "tokio",
  "tracing",
  "tracing-subscriber",
  "url",
+ "zeroize",
 ]
 
 [[package]]

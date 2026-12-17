@@ -1,6 +1,7 @@
 //! Serviço root do ProxHaven, com operações fechadas.
 
 mod ops;
+pub mod run;
 mod server;
 
 use std::path::PathBuf;
