@@ -11,10 +11,10 @@ import { Guest } from './pages/Guest';
 import { Home } from './pages/Home';
 import { Login } from './pages/Login';
 import { Machines } from './pages/Machines';
-import { Migration } from './pages/Migration';
 import { Cloudflare } from './pages/network/Cloudflare';
 import { NetworkArea } from './pages/network/NetworkArea';
 import { Ports } from './pages/network/Ports';
+import { Takeover } from './pages/network/Takeover';
 import { Vps } from './pages/network/Vps';
 import { VpsDetail } from './pages/network/VpsDetail';
 import { Loading, Problem } from './ui';
@@ -81,8 +81,9 @@ export function App() {
                 <Route path="vps" element={<Vps />} />
                 <Route path="vps/:id" element={<VpsDetail />} />
                 <Route path="cloudflare" element={<Cloudflare />} />
+                <Route path="takeover" element={<Takeover />} />
               </Route>
-              <Route path="migration" element={<Migration />} />
+              <Route path="migration" element={<Navigate to="/network/takeover" replace />} />
               <Route path="*" element={<Missing />} />
             </Route>
           </Routes>

@@ -12,7 +12,7 @@ export function mockApi(routes: Record<string, Handler>) {
     calls.push({ key, body, headers: new Headers(init.headers) });
     const reply = (await routes[key]?.(body)) ?? { status: 404, body: { code: 'not_found' } };
     const status = reply.status ?? 200;
-    return new Response(status === 204 ? null : JSON.stringify(reply.body ?? null), { status, headers: reply.headers });
+    return new Response(status === 204 ? null : JSON.stringify(reply.body ?? null), { status, headers: { date: new Date().toUTCString(), ...reply.headers } });
   });
   return calls;
 }

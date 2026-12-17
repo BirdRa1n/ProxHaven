@@ -20,7 +20,6 @@
     "label": "Main menu",
     "home": "Dashboard",
     "machines": "Machines",
-    "migration": "Migration",
     "language": "Language",
     "logout": "Sign out",
     "network": "Network"
@@ -90,7 +89,7 @@
     "should_run_hint": "It should start with the server",
     "migration_one": "{{count}} migration mismatch",
     "migration_other": "{{count}} migration mismatches",
-    "migration_hint": "Between WG Manager and the server",
+    "migration_hint": "Check them before moving the network to ProxHaven",
     "rule_missing": "Port {{name}} is not working",
     "rule_missing_hint": "The rule is gone from the VPS or the server",
     "vps_silent": "{{name}} does not answer",
@@ -181,51 +180,6 @@
     "reconnect": "Reconnect",
     "back": "Back to machine",
     "cad": "Send Ctrl+Alt+Del"
-  },
-  "migration": {
-    "title": "Migration simulation",
-    "intro": "What will be imported from WG Manager. Nothing is changed at this stage.",
-    "run": "Run again",
-    "type": "Type",
-    "total": "Found",
-    "ready": "No issues",
-    "issues": "Mismatches",
-    "no_issues": "No mismatches found.",
-    "entity": {
-      "vps": "VPS servers",
-      "rules": "Port forwards",
-      "guests": "Registered containers",
-      "tunnels": "Cloudflare tunnels",
-      "routes": "Cloudflare routes",
-      "credentials": "Credentials",
-      "sites": "Sites"
-    },
-    "issue": {
-      "disabled_but_active_on_host": {
-        "title": "Disabled in the panel, still active on the server",
-        "item": "Port {{port}}/{{protocol}}"
-      },
-      "host_rule_without_record": {
-        "title": "Server rules with no record in the panel",
-        "item": "Port {{port}}/{{protocol}} to {{target}}"
-      },
-      "unknown_target": {
-        "title": "Target does not belong to any known machine",
-        "item": "Port {{port}} to {{target}}"
-      },
-      "tunnel_without_guest": {
-        "title": "Tunnels with no container",
-        "item": "{{name}}"
-      },
-      "guest_missing": {
-        "title": "Containers that no longer exist in Proxmox",
-        "item": "{{name}} ({{vmid}})"
-      },
-      "missing_secret": {
-        "title": "Missing key or token",
-        "item": "{{name}} ({{type}})"
-      }
-    }
   },
   "unit": {
     "day_one": "{{count}} day",
@@ -584,6 +538,107 @@
       "remove_cloudflared": "Remove cloudflared",
       "remove_cloudflared_title": "Remove cloudflared from {{name}}?",
       "remove_cloudflared_text": "The tunnel's addresses stop opening. The tunnel stays in Cloudflare and can be installed again."
+    },
+    "switch": {
+      "intro": "Moves the VPS, ports and tunnels that WG Manager runs today to ProxHaven. The tunnels are not restarted, and you can go back for 30 days.",
+      "not_needed": "WG Manager is not installed on this server. There is nothing to switch.",
+      "undone": "WG Manager is running the network again, with the rules it had before. To try again, start with the check.",
+      "steps": "Switch steps",
+      "step_done": "Done",
+      "changes": "What changes: {{text}}",
+      "step": {
+        "inspect": "Check",
+        "back_up": "Save copies",
+        "stop_legacy": "Stop WG Manager",
+        "take": "Take over the network"
+      },
+      "step_text": {
+        "inspect": "nothing. ProxHaven only reads WG Manager's records, the server and the VPS, and shows what does not match.",
+        "back_up": "nothing on the network. Copies of WG Manager's database, the tunnels and the rules are saved so you can go back.",
+        "stop_legacy": "WG Manager is turned off and no longer opens. Ports and tunnels keep working.",
+        "take": "ProxHaven's rules replace the old ones, one machine at a time. You have 2 minutes to test each; without your confirmation, it goes back by itself."
+      },
+      "inspect_again": "Check again",
+      "stop_confirm": "Stop WG Manager?",
+      "stop_confirm_text": "It no longer opens, and the network can only be changed once the switch is finished. Its program and data stay on the server.",
+      "findings": "What does not match",
+      "findings_hint": "Choose what to do with each item. If unsure, leave it as is: it keeps working as it does today.",
+      "no_findings": "Everything matches. No decision is needed.",
+      "found_at": "On {{name}}",
+      "accept_first": "To continue, accept the notice about the sites.",
+      "finding": {
+        "disabled_but_active": "Port {{port}} ({{protocol}}): off in WG Manager but still active on the machine.",
+        "not_registered": "Port {{port}} ({{protocol}}): leads to {{target}} but is not in WG Manager.",
+        "different_target": "Port {{port}} ({{protocol}}): in WG Manager it leads to {{registered}}, but it actually leads to {{active}}.",
+        "hidden_old_rule": "Port {{port}} ({{protocol}}): an old rule to {{target}} has no effect because another comes first.",
+        "never_connected_peer": "The WireGuard member {{address}} never connected.",
+        "unknown_tunnel": "The Cloudflare tunnel {{tunnel}} exists but is not in WG Manager.",
+        "tunnel_without_guest": "The Cloudflare tunnel {{name}} is not linked to any machine.",
+        "route_without_tunnel": "The address {{host}} is in WG Manager, but its tunnel no longer exists.",
+        "unknown_target": "Port {{port}}: leads to {{target}}, which belongs to no known machine.",
+        "sites_not_supported": "WG Manager has registered sites ({{count}}), and ProxHaven does not manage sites yet. They will not be brought over."
+      },
+      "choice": {
+        "leave": "Leave as is",
+        "import": "Bring to ProxHaven",
+        "remove_later": "Remove later",
+        "accept": "I understand, continue without it"
+      },
+      "choice_hint": {
+        "leave": "Nothing changes.",
+        "import": "It will appear in the panel.",
+        "remove_later": "Nothing is deleted now; you confirm at the end.",
+        "accept": "It will not be brought to ProxHaven."
+      },
+      "place": {
+        "waiting": "Waiting",
+        "trying": "Being tested",
+        "taken": "Taken over",
+        "rolled_back": "Went back"
+      },
+      "take": "Take over {{name}}",
+      "take_again": "Try {{name}} again",
+      "rolled_back": {
+        "expired": "No one confirmed in time, so {{name}} went back to how it was. Nothing was lost, and what worked keeps working. You can try again when you can follow the 2 minutes.",
+        "asked": "You asked to go back, and {{name}} is as it was before. Try again whenever you like.",
+        "check_failed": "Something that worked stopped answering, so {{name}} went back to how it was. See below which port failed before trying again."
+      },
+      "trying": "{{name}} is being tested",
+      "trying_text": "ProxHaven already runs this machine. Open what you use over the internet now and see if it works. If all is well, use \"Keep\". If you do nothing, it goes back to WG Manager by itself, even with this page closed.",
+      "time_left": "Time left to confirm",
+      "announce": "{{seconds}} seconds left",
+      "keep": "Keep",
+      "give_back": "Go back now",
+      "time_over": "Time is up and {{name}} is going back to WG Manager by itself. This screen will show the result shortly.",
+      "checks": "Port test",
+      "unknown_port": "Rule {{id}}",
+      "check": {
+        "ok": "Still answering",
+        "better": "Now answering",
+        "broken": "Stopped answering",
+        "already_down": "Was not answering before the switch",
+        "manual": "Cannot be tested from here; check it yourself"
+      },
+      "done": "ProxHaven runs the network",
+      "done_text": "The switch is finished. WG Manager is off, and the old rules are kept.",
+      "undo_until": "If something is not right, you can go back to WG Manager until {{date}}.",
+      "undo_over": "The period to go back to WG Manager ended on {{date}}. The old rules are still kept, with no effect, and can be deleted.",
+      "undo": "Go back to WG Manager",
+      "undo_title": "Go back to WG Manager?",
+      "undo_text": "WG Manager is turned on again with the rules it had before the switch, and ProxHaven only shows the network.",
+      "undo_lost": "These changes made in ProxHaven stop applying:",
+      "undo_nothing_lost": "No changes were made in ProxHaven after the switch.",
+      "undo_cloudflare": "Tunnels and addresses created in Cloudflare stay as they are.",
+      "leftovers": "Leftovers to remove",
+      "leftovers_text": "You marked these items to be removed later. They stay on the machine until you confirm.",
+      "remove_leftovers": "Remove leftovers",
+      "remove_leftovers_title": "Remove these leftovers?",
+      "remove_leftovers_text": "Only the items below are deleted. This cannot be undone here.",
+      "clean_up": "Clean up what is left",
+      "clean_up_title": "Delete the saved WG Manager rules?",
+      "clean_up_text": "They no longer have any effect. After deleting them, you can no longer go back to WG Manager.",
+      "clean_up_action": "Clean up",
+      "legacy_running": "WG Manager was started from outside. To stay with ProxHaven, turn off its service on the server. To stay with it, use \"Go back to WG Manager\"."
     }
   }
 }

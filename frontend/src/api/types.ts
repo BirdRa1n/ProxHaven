@@ -132,18 +132,3 @@ export interface Realm {
   comment: string | null;
   default: boolean;
 }
-
-export type Entity = 'vps' | 'rules' | 'guests' | 'tunnels' | 'routes' | 'credentials' | 'sites';
-
-export type Issue =
-  | { code: 'disabled_but_active_on_host'; port: number; protocol: string }
-  | { code: 'host_rule_without_record'; port: number; protocol: string; target: string }
-  | { code: 'unknown_target'; port: number; target: string }
-  | { code: 'tunnel_without_guest'; name: string }
-  | { code: 'guest_missing'; vmid: number; name: string }
-  | { code: 'missing_secret'; entity: Entity; name: string };
-
-export interface MigrationReport {
-  counts: Partial<Record<Entity, { total: number; ready: number }>>;
-  issues: Issue[];
-}

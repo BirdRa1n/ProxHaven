@@ -10,7 +10,7 @@ export interface Network {
   error: unknown;
   /** Horário da última leitura que deu certo, em milissegundos. */
   readAt: number;
-  reload: () => Promise<void>;
+  reload: (background?: boolean) => Promise<void>;
   change: (op: NetOp) => Promise<NetReply>;
 }
 
@@ -30,7 +30,7 @@ export function useNetwork(): Network {
   }, []);
 
   const read = useCallback(
-    async (background: boolean) => {
+    async (background = false) => {
       const mine = (turn.current += 1);
       pending.current += 1;
       try {
@@ -72,7 +72,7 @@ export function useNetwork(): Network {
   );
 
   useEffect(() => {
-    void read(false);
+    void read();
     const refresh = () => {
       if (document.visibilityState === 'visible' && pending.current === 0) void read(true);
     };
@@ -84,6 +84,5 @@ export function useNetwork(): Network {
     };
   }, [read]);
 
-  const reload = useCallback(() => read(false), [read]);
-  return { ...state, reload, change };
+  return { ...state, reload: read, change };
 }

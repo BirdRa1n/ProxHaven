@@ -44,6 +44,10 @@ export const fmt = {
     return i18next.t(`unit.${unit}`, { count: Number(count) });
   },
   /** Recebe milissegundos. */
+  date(timestamp: number) {
+    return new Intl.DateTimeFormat(currentLanguage(), { dateStyle: 'long' }).format(timestamp);
+  },
+  /** Recebe milissegundos. */
   time(timestamp: number) {
     return new Intl.DateTimeFormat(currentLanguage(), { hour: '2-digit', minute: '2-digit' }).format(timestamp);
   },

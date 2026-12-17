@@ -20,7 +20,6 @@
     "label": "Menu principal",
     "home": "Painel",
     "machines": "Máquinas",
-    "migration": "Migração",
     "language": "Idioma",
     "logout": "Sair",
     "network": "Rede"
@@ -90,7 +89,7 @@
     "should_run_hint": "Deveria ligar junto com o servidor",
     "migration_one": "{{count}} divergência na migração",
     "migration_other": "{{count}} divergências na migração",
-    "migration_hint": "Entre o WG Manager e o servidor",
+    "migration_hint": "Confira antes de passar a rede para o ProxHaven",
     "rule_missing": "A porta {{name}} não está funcionando",
     "rule_missing_hint": "A regra sumiu da VPS ou do servidor",
     "vps_silent": "{{name}} não responde",
@@ -181,51 +180,6 @@
     "reconnect": "Reconectar",
     "back": "Voltar para a máquina",
     "cad": "Enviar Ctrl+Alt+Del"
-  },
-  "migration": {
-    "title": "Simulação da migração",
-    "intro": "O que será importado do WG Manager. Nada é alterado nesta etapa.",
-    "run": "Simular de novo",
-    "type": "Tipo",
-    "total": "Encontrados",
-    "ready": "Sem pendências",
-    "issues": "Divergências",
-    "no_issues": "Nenhuma divergência encontrada.",
-    "entity": {
-      "vps": "Servidores VPS",
-      "rules": "Encaminhamentos",
-      "guests": "Containers cadastrados",
-      "tunnels": "Túneis da Cloudflare",
-      "routes": "Rotas da Cloudflare",
-      "credentials": "Credenciais",
-      "sites": "Sites"
-    },
-    "issue": {
-      "disabled_but_active_on_host": {
-        "title": "Desativadas no painel, ainda ativas no servidor",
-        "item": "Porta {{port}}/{{protocol}}"
-      },
-      "host_rule_without_record": {
-        "title": "Regras no servidor sem registro no painel",
-        "item": "Porta {{port}}/{{protocol}} para {{target}}"
-      },
-      "unknown_target": {
-        "title": "Destino que não pertence a nenhuma máquina conhecida",
-        "item": "Porta {{port}} para {{target}}"
-      },
-      "tunnel_without_guest": {
-        "title": "Túneis sem container",
-        "item": "{{name}}"
-      },
-      "guest_missing": {
-        "title": "Containers que não existem mais no Proxmox",
-        "item": "{{name}} ({{vmid}})"
-      },
-      "missing_secret": {
-        "title": "Chave ou token ausente",
-        "item": "{{name}} ({{type}})"
-      }
-    }
   },
   "unit": {
     "day_one": "{{count}} dia",
@@ -584,6 +538,107 @@
       "remove_cloudflared": "Remover cloudflared",
       "remove_cloudflared_title": "Remover o cloudflared de {{name}}?",
       "remove_cloudflared_text": "Os endereços do túnel param de abrir. O túnel continua no Cloudflare e pode ser instalado de novo."
+    },
+    "switch": {
+      "intro": "Passa para o ProxHaven as VPS, as portas e os túneis que hoje são do WG Manager. Os túneis não são reiniciados, e dá para voltar atrás por 30 dias.",
+      "not_needed": "O WG Manager não está instalado neste servidor. Não há nada para trocar.",
+      "undone": "O WG Manager voltou a cuidar da rede, com as regras que tinha antes. Quando quiser tentar de novo, comece pela conferência.",
+      "steps": "Etapas da troca",
+      "step_done": "Feita",
+      "changes": "O que muda: {{text}}",
+      "step": {
+        "inspect": "Conferir",
+        "back_up": "Guardar cópias",
+        "stop_legacy": "Parar o WG Manager",
+        "take": "Assumir a rede"
+      },
+      "step_text": {
+        "inspect": "nada. O ProxHaven só lê o cadastro do WG Manager, o servidor e as VPS, e mostra o que não combina.",
+        "back_up": "nada na rede. São guardadas cópias do banco do WG Manager, dos túneis e das regras, para poder voltar.",
+        "stop_legacy": "o WG Manager é desligado e não abre mais. As portas e os túneis continuam funcionando.",
+        "take": "as regras do ProxHaven entram no lugar das antigas, uma máquina por vez. Você tem 2 minutos para testar cada uma; sem a sua confirmação, ela volta sozinha."
+      },
+      "inspect_again": "Conferir de novo",
+      "stop_confirm": "Parar o WG Manager?",
+      "stop_confirm_text": "Ele deixa de abrir, e a rede só pode ser alterada depois que a troca terminar. O programa e os dados dele continuam no servidor.",
+      "findings": "O que não combina",
+      "findings_hint": "Escolha o que fazer com cada item. Na dúvida, deixe como está: continua funcionando como hoje.",
+      "no_findings": "Tudo combina. Nenhuma decisão é necessária.",
+      "found_at": "Em {{name}}",
+      "accept_first": "Para continuar, aceite o aviso sobre os sites.",
+      "finding": {
+        "disabled_but_active": "Porta {{port}} ({{protocol}}): desligada no WG Manager, mas ainda ativa na máquina.",
+        "not_registered": "Porta {{port}} ({{protocol}}): leva para {{target}}, mas não está no WG Manager.",
+        "different_target": "Porta {{port}} ({{protocol}}): no WG Manager leva para {{registered}}, mas na prática leva para {{active}}.",
+        "hidden_old_rule": "Porta {{port}} ({{protocol}}): há uma regra antiga para {{target}} que não vale, porque outra vem antes.",
+        "never_connected_peer": "O participante {{address}} do WireGuard nunca conectou.",
+        "unknown_tunnel": "O túnel {{tunnel}} do Cloudflare existe, mas não está no WG Manager.",
+        "tunnel_without_guest": "O túnel {{name}} do Cloudflare não está ligado a nenhuma máquina.",
+        "route_without_tunnel": "O endereço {{host}} está no WG Manager, mas o túnel dele não existe mais.",
+        "unknown_target": "Porta {{port}}: leva para {{target}}, que não é de nenhuma máquina conhecida.",
+        "sites_not_supported": "O WG Manager tem sites cadastrados ({{count}}), e o ProxHaven ainda não cuida de sites. Eles não serão trazidos."
+      },
+      "choice": {
+        "leave": "Deixar como está",
+        "import": "Trazer para o ProxHaven",
+        "remove_later": "Remover depois",
+        "accept": "Entendi, continuar sem isso"
+      },
+      "choice_hint": {
+        "leave": "Nada muda.",
+        "import": "Passa a aparecer no painel.",
+        "remove_later": "Nada é apagado agora; você confirma no fim.",
+        "accept": "Não será trazido para o ProxHaven."
+      },
+      "place": {
+        "waiting": "Aguardando",
+        "trying": "Em teste",
+        "taken": "Assumida",
+        "rolled_back": "Voltou atrás"
+      },
+      "take": "Assumir {{name}}",
+      "take_again": "Tentar {{name}} de novo",
+      "rolled_back": {
+        "expired": "Ninguém confirmou a tempo, então {{name}} voltou ao que era antes. Nada foi perdido, e o que funcionava continua funcionando. Você pode tentar de novo quando puder acompanhar os 2 minutos.",
+        "asked": "Você pediu para voltar, e {{name}} está como antes. Tente de novo quando quiser.",
+        "check_failed": "Algo que funcionava parou de responder, então {{name}} voltou ao que era antes. Veja abaixo qual porta falhou antes de tentar de novo."
+      },
+      "trying": "{{name}} está em teste",
+      "trying_text": "O ProxHaven já cuida desta máquina. Abra agora o que você usa pela internet e veja se funciona. Se estiver tudo certo, use \"Manter\". Se você não fizer nada, ela volta sozinha ao WG Manager, mesmo com esta página fechada.",
+      "time_left": "Tempo para confirmar",
+      "announce": "Faltam {{seconds}} segundos",
+      "keep": "Manter",
+      "give_back": "Voltar agora",
+      "time_over": "O tempo acabou e {{name}} está voltando sozinha ao WG Manager. Esta tela mostra o resultado em instantes.",
+      "checks": "Teste das portas",
+      "unknown_port": "Regra {{id}}",
+      "check": {
+        "ok": "Continua respondendo",
+        "better": "Passou a responder",
+        "broken": "Parou de responder",
+        "already_down": "Já não respondia antes da troca",
+        "manual": "Não dá para testar daqui; confira você"
+      },
+      "done": "O ProxHaven cuida da rede",
+      "done_text": "A troca terminou. O WG Manager está desligado, e as regras antigas estão guardadas.",
+      "undo_until": "Se algo não estiver certo, você pode voltar ao WG Manager até {{date}}.",
+      "undo_over": "O prazo para voltar ao WG Manager terminou em {{date}}. As regras antigas ainda estão guardadas, sem efeito, e podem ser apagadas.",
+      "undo": "Voltar ao WG Manager",
+      "undo_title": "Voltar ao WG Manager?",
+      "undo_text": "O WG Manager é ligado de novo, com as regras que tinha antes da troca, e o ProxHaven passa a só mostrar a rede.",
+      "undo_lost": "Estas mudanças feitas no ProxHaven deixam de valer:",
+      "undo_nothing_lost": "Nenhuma mudança foi feita no ProxHaven depois da troca.",
+      "undo_cloudflare": "Túneis e endereços criados no Cloudflare continuam como estão.",
+      "leftovers": "Sobras para remover",
+      "leftovers_text": "Você marcou estes itens para remover depois. Eles continuam na máquina até você confirmar.",
+      "remove_leftovers": "Remover sobras",
+      "remove_leftovers_title": "Remover estas sobras?",
+      "remove_leftovers_text": "Só os itens abaixo são apagados. Não dá para desfazer por aqui.",
+      "clean_up": "Limpar o que sobrou",
+      "clean_up_title": "Apagar as regras guardadas do WG Manager?",
+      "clean_up_text": "Elas não têm mais efeito. Depois de apagar, não dá mais para voltar ao WG Manager.",
+      "clean_up_action": "Limpar",
+      "legacy_running": "O WG Manager foi ligado por fora. Para ficar com o ProxHaven, desligue o serviço dele no servidor. Para ficar com ele, use \"Voltar ao WG Manager\"."
     }
   }
 }

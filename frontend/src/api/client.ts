@@ -4,7 +4,6 @@ import type {
   GuestPage,
   GuestRef,
   Me,
-  MigrationReport,
   PowerAction,
   Realm,
   Sample,
@@ -91,5 +90,4 @@ export const api = {
     const reply = await request<NetReply>('POST', '/network', { body, background: true });
     return reply.reply === 'task' ? reply.task : null;
   },
-  migration: () => request<MigrationReport>('GET', '/migration'),
 };
