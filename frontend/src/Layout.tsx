@@ -10,7 +10,7 @@ import { Button, LanguagePicker, Logo } from './ui';
 const ICONS = {
   home: 'M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 4v3h6V4z',
   machines: 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01',
-  migration: 'M4 8h13l-4-4M20 16H7l4 4',
+  network: 'M12 3v6M5 21v-5h14v5M12 9v7M9 3h6v6H9zM3 21h4M17 21h4',
 };
 
 function Item({ to, icon, children }: { to: string; icon: keyof typeof ICONS; children: ReactNode }) {
@@ -60,8 +60,8 @@ export function Layout() {
             </ul>
           )}
           {me.capabilities.admin && (
-            <Item to="/migration" icon="migration">
-              {t('nav.migration')}
+            <Item to="/network" icon="network">
+              {t('nav.network')}
             </Item>
           )}
         </nav>

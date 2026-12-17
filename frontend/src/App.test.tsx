@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test } from 'vitest';
 import { App } from './App';
+import { network, takeover } from './test/data';
 import { FakeEvents, ME, mockApi } from './test/server';
 
 const REALMS = [
@@ -32,11 +33,11 @@ test('expired_session_returns_to_page', async () => {
       valid = true;
       return { body: { totp: false } };
     },
-    'GET /api/migration': () => (valid ? { body: { counts: {}, issues: [] } } : expired),
+    'GET /api/network': () => (valid ? { body: network({ takeover: takeover({ stage: { stage: 'idle' } }) }) } : expired),
   });
-  history.replaceState(null, '', '/migration');
+  history.replaceState(null, '', '/network/takeover');
   render(<App />);
-  await screen.findByRole('heading', { name: 'Simulação da migração' });
+  await screen.findByRole('heading', { name: 'Troca do WG Manager' });
 
   valid = false;
   const events = await FakeEvents.opened();
@@ -45,8 +46,8 @@ test('expired_session_returns_to_page', async () => {
   expect(events.readyState).toBe(2);
 
   await fillLogin();
-  await screen.findByRole('heading', { name: 'Simulação da migração' });
-  expect(location.pathname).toBe('/migration');
+  await screen.findByRole('heading', { name: 'Troca do WG Manager' });
+  expect(location.pathname).toBe('/network/takeover');
   expect(calls.find((c) => c.key === 'POST /api/auth/login')?.body).toEqual({
     username: 'admin',
     realm: 'pam',
@@ -120,9 +121,9 @@ test('saved language wins and changing it is saved', async () => {
   expect(saved?.headers.get('x-csrf-token')).toBe('token');
 });
 
-test('migration is hidden from limited accounts', async () => {
+test('network is hidden from limited accounts', async () => {
   mockApi({ 'GET /api/auth/me': () => ({ body: { ...ME, capabilities: { admin: false } } }) });
   render(<App />);
   await screen.findByRole('link', { name: 'Painel' });
-  await waitFor(() => expect(screen.queryByRole('link', { name: 'Migração' })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole('link', { name: 'Rede' })).toBeNull());
 });

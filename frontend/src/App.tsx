@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BrowserRouter, Link, Route, Routes } from 'react-router';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
 import { ApiError, api, handleExpired } from './api/client';
 import { LiveProvider } from './api/live';
 import { SessionContext } from './api/session';
@@ -11,7 +11,12 @@ import { Guest } from './pages/Guest';
 import { Home } from './pages/Home';
 import { Login } from './pages/Login';
 import { Machines } from './pages/Machines';
-import { Migration } from './pages/Migration';
+import { Cloudflare } from './pages/network/Cloudflare';
+import { NetworkArea } from './pages/network/NetworkArea';
+import { Ports } from './pages/network/Ports';
+import { Takeover } from './pages/network/Takeover';
+import { Vps } from './pages/network/Vps';
+import { VpsDetail } from './pages/network/VpsDetail';
 import { Loading, Problem } from './ui';
 
 type Status = { kind: 'loading' } | { kind: 'login'; expired: boolean } | { kind: 'failed'; error: unknown } | { kind: 'ready'; me: Me };
@@ -70,7 +75,15 @@ export function App() {
               <Route path="machines" element={<Machines />} />
               <Route path="machines/:node/:kind/:vmid" element={<Guest />} />
               <Route path="machines/:node/:kind/:vmid/console" element={<Console />} />
-              <Route path="migration" element={<Migration />} />
+              <Route path="network" element={<NetworkArea />}>
+                <Route index element={<Navigate to="/network/ports" replace />} />
+                <Route path="ports" element={<Ports />} />
+                <Route path="vps" element={<Vps />} />
+                <Route path="vps/:id" element={<VpsDetail />} />
+                <Route path="cloudflare" element={<Cloudflare />} />
+                <Route path="takeover" element={<Takeover />} />
+              </Route>
+              <Route path="migration" element={<Navigate to="/network/takeover" replace />} />
               <Route path="*" element={<Missing />} />
             </Route>
           </Routes>
