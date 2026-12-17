@@ -26,6 +26,7 @@ body { margin: 0; }
 h1, h2, p, ul, dl, dd { margin: 0; padding: 0; }
 h1 { font-size: 28px; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
 h2 { font-size: 17px; font-weight: 500; }
+h3 { margin: 0 0 6px; font-size: 15px; font-weight: 500; }
 ul { list-style: none; }
 a { color: var(--accent); }
 button, input, select { font: inherit; color: inherit; }

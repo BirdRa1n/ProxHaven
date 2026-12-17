@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { ApiError, api } from '../api/client';
+import { ApiError, api, guestPath } from '../api/client';
 import { useGuestHistory } from '../api/history';
 import { useOverview } from '../api/live';
 import type { External, Guest as GuestData, GuestKind, GuestPage, GuestRef } from '../api/types';
@@ -13,25 +13,16 @@ import { useT } from '../i18n';
 import { fmt } from '../i18n/format';
 import { Badge, Card, Loading, Meter, Problem, Ring } from '../ui';
 import { COLORS } from '../ui/colors';
+import { isGuestKind } from './guestKind';
 import { openPorts } from './Machines';
+import { PowerButtons, PowerStatus, usePower } from './Power';
+import { Removed } from './Removed';
 
 export function Guest() {
   const { node = '', kind = '', vmid = '' } = useParams();
-  if ((kind !== 'lxc' && kind !== 'qemu') || !/^\d+$/.test(vmid)) return <Removed />;
+  if (!isGuestKind(kind) || !/^\d+$/.test(vmid)) return <Removed />;
   // A chave recomeça a tela do zero ao trocar de máquina.
   return <GuestView key={`${node}/${kind}/${vmid}`} node={node} kind={kind} vmid={Number(vmid)} />;
-}
-
-function Removed() {
-  const t = useT();
-  return (
-    <>
-      <h1>{t('guest.removed')}</h1>
-      <p>
-        <Link to="/machines">{t('guest.back')}</Link>
-      </p>
-    </>
-  );
 }
 
 function usePage(node: string, kind: GuestKind, vmid: number, running: boolean | undefined) {
@@ -62,6 +53,7 @@ function GuestView({ node, kind, vmid }: GuestRef) {
   const live = data?.guests.find((g) => g.node === node && g.kind === kind && g.vmid === vmid);
   const { page, error, retry } = usePage(node, kind, vmid, live?.running);
   const history = useGuestHistory(node, kind, vmid);
+  const power = usePower({ node, kind, vmid });
 
   if (error instanceof ApiError && error.code === 'guest.not_found') return <Removed />;
   if (!page) return error ? <Problem error={error} onRetry={retry} /> : <Loading />;
@@ -80,7 +72,14 @@ function GuestView({ node, kind, vmid }: GuestRef) {
           </div>
           <p className="muted">{t(`guest.${kind}`, { vmid, node })}</p>
         </div>
+        {page.can.power && !guest.template && <PowerButtons power={power} name={guest.name} running={guest.running} />}
+        {page.can.console && guest.running && (
+          <Link className="button primary" to={`/machines/${guestPath(guest)}/console`}>
+            {t('action.console')}
+          </Link>
+        )}
       </header>
+      <PowerStatus state={power.state} />
       <div className="row">
         <AddressCard guest={guest} page={page} external={data?.external ?? null} />
         <div className="stack wide">

@@ -6,6 +6,7 @@ import { SessionContext } from './api/session';
 import type { Me } from './api/types';
 import { type Language, setLanguage, useT } from './i18n';
 import { Layout } from './Layout';
+import { Console } from './pages/Console';
 import { Guest } from './pages/Guest';
 import { Home } from './pages/Home';
 import { Login } from './pages/Login';
@@ -68,6 +69,7 @@ export function App() {
               <Route index element={<Home />} />
               <Route path="machines" element={<Machines />} />
               <Route path="machines/:node/:kind/:vmid" element={<Guest />} />
+              <Route path="machines/:node/:kind/:vmid/console" element={<Console />} />
               <Route path="migration" element={<Migration />} />
               <Route path="*" element={<Missing />} />
             </Route>
