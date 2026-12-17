@@ -79,6 +79,20 @@ test('login_asks_totp_only_when_needed', async () => {
   await screen.findByRole('navigation', { name: 'Menu principal' });
 });
 
+test('login recovers when Proxmox comes back', async () => {
+  let online = false;
+  mockApi({
+    'GET /api/auth/me': () => expired,
+    'GET /api/auth/realms': () => (online ? { body: REALMS } : { status: 502, body: { code: 'pve.unreachable' } }),
+  });
+  render(<App />);
+  expect((await screen.findByRole('alert')).textContent).toContain('O Proxmox não está respondendo.');
+  online = true;
+  await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+  expect(await screen.findByRole('option', { name: 'Linux PAM' })).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
 test('wrong password is explained', async () => {
   mockApi({
     'GET /api/auth/me': () => expired,

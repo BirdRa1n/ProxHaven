@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
 import type { Realm } from '../api/types';
 import { setLanguage, useT } from '../i18n';
@@ -17,13 +17,15 @@ export function Login({ expired, onDone }: { expired: boolean; onDone: () => Pro
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
-  useEffect(() => {
+  const loadRealms = useCallback(() => {
+    setError(null);
     api.realms().then((list) => {
       setRealms(list);
       const last = localStorage.getItem(LAST_REALM);
       setRealm((list.find((r) => r.id === last) ?? list.find((r) => r.default) ?? list[0])?.id ?? '');
     }, setError);
   }, []);
+  useEffect(loadRealms, [loadRealms]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -52,7 +54,7 @@ export function Login({ expired, onDone }: { expired: boolean; onDone: () => Pro
         <h1>{t(step === 'totp' ? 'login.totp_title' : 'login.title')}</h1>
         <p className="muted">{t(step === 'totp' ? 'login.totp_hint' : 'login.hint')}</p>
         {expired && !error && <p className="notice">{t('login.expired')}</p>}
-        {error != null && <Problem error={error} />}
+        {error != null && <Problem error={error} onRetry={realms.length === 0 ? loadRealms : undefined} />}
         {step === 'password' ? (
           <>
             <label>

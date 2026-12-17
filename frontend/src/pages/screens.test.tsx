@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { expect, test } from 'vitest';
 import { FakeEvents } from '../test/server';
-import { guestRow, overview } from '../test/data';
+import { guestPage, guestRow, overview } from '../test/data';
 import { openApp } from '../test/render';
 
 test('home shows server, machines and access', async () => {
@@ -91,6 +91,17 @@ test('live data updates the open machine', async () => {
   await screen.findByRole('heading', { level: 1, name: 'web-demo' });
   act(() => FakeEvents.last!.emit('overview', overview({ guests: [guestRow({ cpu: 0.9 })] })));
   expect((await screen.findAllByText('90%')).length).toBeGreaterThan(0);
+});
+
+test('address that arrives later is shown', async () => {
+  const page = guestPage();
+  await openApp('/machines/pve/lxc/201', {
+    data: overview({ guests: [guestRow({ ip: null })] }),
+    page: { ...page, detail: { ...page.detail, ip: null } },
+  });
+  expect(await screen.findByText('Sem IP')).toBeTruthy();
+  act(() => FakeEvents.last!.emit('overview', overview()));
+  expect(await screen.findByText('10.0.0.21')).toBeTruthy();
 });
 
 test('unknown disk usage is not shown as zero', async () => {

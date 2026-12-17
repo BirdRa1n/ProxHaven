@@ -81,7 +81,7 @@ function GuestView({ node, kind, vmid }: GuestRef) {
       </header>
       <PowerStatus state={power.state} />
       <div className="row">
-        <AddressCard guest={guest} page={page} external={data?.external ?? null} />
+        <AddressCard guest={guest} ip={live?.ip ?? page.detail.ip} page={page} external={data?.external ?? null} />
         <div className="stack wide">
           <ConfigCard guest={guest} page={page} />
           <ResourcesCard guest={guest} />
@@ -111,9 +111,9 @@ function GuestView({ node, kind, vmid }: GuestRef) {
   );
 }
 
-function AddressCard({ guest, page, external }: { guest: GuestData; page: GuestPage; external: External | null }) {
+function AddressCard({ guest, ip: known, page, external }: { guest: GuestData; ip: string | null; page: GuestPage; external: External | null }) {
   const t = useT();
-  const ip = guest.running ? page.detail.ip : null;
+  const ip = guest.running ? known : null;
   const hint = ip ? 'guest.local_address' : guest.running ? 'guest.ip_unknown' : 'guest.ip_stopped';
   return (
     <Card title={t('guest.address')} className="narrow">
