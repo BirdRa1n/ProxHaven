@@ -71,6 +71,7 @@
     "stopped_other": "{{count}} desligadas",
     "name": "Nome",
     "state": "Estado",
+    "cpu": "CPU",
     "cpu_24h": "CPU (24 h)",
     "access": "Acesso",
     "external": "Acesso externo",
@@ -93,6 +94,8 @@
     "routes_other": "{{count}} rotas na Cloudflare",
     "ports_one": "Porta {{ports}}",
     "ports_other": "Portas {{ports}}",
+    "port_count_one": "{{count}} porta",
+    "port_count_other": "{{count}} portas",
     "no_ports": "Nenhuma porta publicada",
     "no_server": "Sem VPS"
   },

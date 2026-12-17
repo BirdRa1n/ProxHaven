@@ -135,6 +135,12 @@ function AddressCard({ guest, page, external }: { guest: GuestData; page: GuestP
   );
 }
 
+/** Endereço seguro para abrir, ou nada quando não é uma página. O WG Manager guarda só o domínio. */
+function webAddress(url: string): string | undefined {
+  if (/^https?:\/\//i.test(url)) return url;
+  return /^[\w-]+(\.[\w-]+)+(\/|$)/.test(url) ? `https://${url}` : undefined;
+}
+
 function Exposure({ external, vmid }: { external: External; vmid: number }) {
   const t = useT();
   const routes = external.routes.filter((r) => r.vmid === vmid);
@@ -144,8 +150,8 @@ function Exposure({ external, vmid }: { external: External; vmid: number }) {
     <>
       {routes.map((r) => (
         <dd key={`${r.tunnel} ${r.url}`}>
-          {/^https?:\/\//i.test(r.url) ? (
-            <a href={r.url} target="_blank" rel="noreferrer">
+          {webAddress(r.url) ? (
+            <a href={webAddress(r.url)} target="_blank" rel="noreferrer">
               {r.url}
             </a>
           ) : (

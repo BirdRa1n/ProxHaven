@@ -61,6 +61,21 @@ test('alerts name the machine and link to it', async () => {
   expect(card.getByRole('link', { name: '6 divergências na migração' }).getAttribute('href')).toBe('/migration');
 });
 
+test('many ports are summarized in the table', async () => {
+  const [rule] = overview().external!.rules;
+  const rules = [1001, 1002, 1003, 1004].map((port) => ({ ...rule!, port }));
+  await openApp('/machines', { data: overview({ external: { rules, routes: [] } }) });
+  expect((await screen.findByRole('row', { name: /web-demo/ })).textContent).toContain('4 portas');
+});
+
+test('routes become links only when they are web addresses', async () => {
+  const [route] = overview().external!.routes;
+  const routes = ['app.example.com', 'javascript:alert(1)'].map((url) => ({ ...route!, url }));
+  await openApp('/machines/pve/lxc/201', { data: overview({ external: { rules: [], routes } }) });
+  expect((await screen.findByRole('link', { name: 'app.example.com' })).getAttribute('href')).toBe('https://app.example.com');
+  expect(screen.getByText('javascript:alert(1)').closest('a')).toBeNull();
+});
+
 test('machine page shows address, configuration and exposure', async () => {
   await openApp('/machines/pve/lxc/201');
   await screen.findByRole('heading', { level: 1, name: 'web-demo' });

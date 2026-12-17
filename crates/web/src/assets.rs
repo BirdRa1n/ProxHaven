@@ -5,7 +5,7 @@ use rust_embed::Embed;
 
 /// Interface compilada, embutida no binário.
 #[derive(Embed)]
-#[folder = "$CARGO_MANIFEST_DIR/../../frontend/dist"]
+#[folder = "../../frontend/dist"]
 #[allow_missing = true]
 struct Assets;
 

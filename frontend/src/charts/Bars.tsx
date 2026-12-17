@@ -7,7 +7,7 @@ export function Bars(props: ChartProps) {
   const max = range(points)[1] || 1;
   const step = WIDTH / points.length;
   return (
-    <Plot {...props} position={(i) => (i + 0.5) * step}>
+    <Plot {...props} position={(i) => (i + 0.5) * step} scale={[0, max]}>
       {points.map((p, i) => {
         const height = p.v == null ? 0 : (p.v / max) * HEIGHT;
         return (

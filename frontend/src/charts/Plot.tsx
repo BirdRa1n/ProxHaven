@@ -6,12 +6,12 @@ import { type ChartProps, HEIGHT, type Point, WIDTH } from './points';
 interface Props extends ChartProps {
   /** Centro do ponto no eixo horizontal, de 0 a `WIDTH`. */
   position: (index: number) => number;
-  note?: string;
+  scale: [number, number];
   children: ReactNode;
 }
 
 /** Moldura comum aos gráficos: leitura por mouse e teclado, horários e tabela. */
-export function Plot({ points, format, label, position, note, children }: Props) {
+export function Plot({ points, format, label, position, scale, children }: Props) {
   const t = useT();
   const [cursor, setCursor] = useState<number | null>(null);
   const last = points.length - 1;
@@ -84,7 +84,7 @@ export function Plot({ points, format, label, position, note, children }: Props)
         )}
         <span>{t('chart.now')}</span>
       </div>
-      {note && <p className="chart-note">{note}</p>}
+      <p className="chart-note">{t('chart.scale', { min: format(scale[0]), max: format(scale[1]) })}</p>
       <Table points={points} format={format} label={label} summary={t('chart.table')} time={t('chart.time')} value={t('chart.value')} />
     </div>
   );

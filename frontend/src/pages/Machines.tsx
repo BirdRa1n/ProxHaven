@@ -10,6 +10,9 @@ import { fmt } from '../i18n/format';
 import { Badge, Card, Loading } from '../ui';
 import { COLORS } from '../ui/colors';
 
+/** Acima disto, a tabela mostra só a quantidade; a lista fica na tela da máquina. */
+const MAX_PORTS = 3;
+
 export function Machines() {
   const t = useT();
   const { data } = useOverview();
@@ -45,7 +48,7 @@ export function MachinesCard({ data, className }: { data: Overview; className?: 
               <th scope="col">{t('home.state')}</th>
               <th scope="col">{t('home.cpu_24h')}</th>
               <th scope="col" className="num">
-                {t('metric.cpu')}
+                {t('home.cpu')}
               </th>
               <th scope="col" className="num">
                 {t('metric.memory')}
@@ -100,7 +103,13 @@ function Access({ external, vmid }: { external: External; vmid: number }) {
   return (
     <>
       {routes > 0 && <div>{t('access.routes', { count: routes })}</div>}
-      {ports.length > 0 && <div>{t('access.ports', { count: ports.length, ports: fmt.list(ports) })}</div>}
+      {ports.length > 0 && (
+        <div>
+          {ports.length > MAX_PORTS
+            ? t('access.port_count', { count: ports.length })
+            : t('access.ports', { count: ports.length, ports: fmt.list(ports) })}
+        </div>
+      )}
     </>
   );
 }

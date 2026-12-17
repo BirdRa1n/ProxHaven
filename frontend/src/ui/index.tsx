@@ -1,4 +1,4 @@
-import { type ButtonHTMLAttributes, type CSSProperties, type ReactNode, useEffect, useId, useRef } from 'react';
+import { type ButtonHTMLAttributes, type CSSProperties, type ReactNode, useId, useLayoutEffect, useRef } from 'react';
 import { ApiError } from '../api/client';
 import { currentLanguage, type Language, LANGUAGES, useT } from '../i18n';
 
@@ -67,7 +67,8 @@ export function Confirm({ title, text, action, danger, onConfirm, onCancel }: { 
   const t = useT();
   const ref = useRef<HTMLDialogElement>(null);
   const [titleId, textId] = [useId(), useId()];
-  useEffect(() => {
+  // Precisa fechar antes de sair da tela, para o foco voltar ao botão que abriu.
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
     return () => dialog?.close();
@@ -131,11 +132,11 @@ export function LanguagePicker({ onChange }: { onChange: (language: Language) =>
           key={language}
           type="button"
           lang={language}
-          aria-label={NAMES[language][1]}
           aria-pressed={currentLanguage() === language}
           onClick={() => onChange(language)}
         >
           {NAMES[language][0]}
+          <span className="sr-only">{NAMES[language][1]}</span>
         </button>
       ))}
     </div>

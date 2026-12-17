@@ -65,7 +65,16 @@ test('a single reading and a flat zero are still drawable', () => {
   }
 });
 
-test('line chart states its scale', () => {
-  render(<Line {...props} />);
-  expect(screen.getByText(/^Escala: /)).toBeTruthy();
+test('every chart states its scale', () => {
+  for (const [Chart, scale] of [[Area, 'Escala: 0% a 44%'], [Bars, 'Escala: 0% a 40%'], [Line, 'Escala: 7% a 43%']] as const) {
+    const { unmount } = render(<Chart {...props} />);
+    expect(screen.getByText(scale)).toBeTruthy();
+    unmount();
+  }
+});
+
+test('steady memory still has a readable scale', () => {
+  const steady = points.map((p, i) => ({ t: p.t, v: 2 ** 30 + i }));
+  render(<Line {...props} points={steady} format={fmt.bytes} />);
+  expect(screen.getByText('Escala: 973 MB a 1,1 GB')).toBeTruthy();
 });
