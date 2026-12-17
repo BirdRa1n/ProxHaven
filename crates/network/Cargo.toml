@@ -13,9 +13,13 @@ workspace = true
 
 [dependencies]
 base64.workspace = true
+ipnet.workspace = true
 legacy.workspace = true
+rand.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+x25519-dalek.workspace = true
+zeroize.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
