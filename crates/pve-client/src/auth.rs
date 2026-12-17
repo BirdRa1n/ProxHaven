@@ -137,6 +137,14 @@ impl PveClient {
     pub async fn permissions(&self, ticket: &Ticket) -> Result<Permissions, PveError> {
         Ok(Permissions(self.get(Some(ticket), &["access", "permissions"], &[]).await?))
     }
+
+    /// Permissões exatas em um caminho, inclusive quando uma regra bloqueia o que viria do pai.
+    pub async fn permissions_at(&self, ticket: &Ticket, path: &str) -> Result<Permissions, PveError> {
+        let mut found: HashMap<String, HashMap<String, u8>> =
+            self.get(Some(ticket), &["access", "permissions"], &[("path", path)]).await?;
+        found.entry(path.to_owned()).or_default();
+        Ok(Permissions(found))
+    }
 }
 
 /// Permissões efetivas do usuário, por caminho. O valor indica se elas valem para os filhos.

@@ -149,7 +149,15 @@ async fn domains() -> Response {
     ]))
 }
 
-async fn permissions(Extension(user): Extension<User>) -> Response {
+async fn permissions(Extension(user): Extension<User>, Query(query): Query<HashMap<String, String>>) -> Response {
+    if let Some(path) = query.get("path") {
+        let privileges = match (user.0.as_str(), path.as_str()) {
+            ("viewer@pve", "/vms/201") => json!({ "VM.Audit": 1 }),
+            ("viewer@pve", _) => json!({}),
+            _ => json!({ "VM.Audit": 1, "VM.PowerMgmt": 1, "VM.Console": 1 }),
+        };
+        return data(json!({ path: privileges }));
+    }
     data(if user.0 == "viewer@pve" {
         json!({ "/vms/201": { "VM.Audit": 1 } })
     } else {

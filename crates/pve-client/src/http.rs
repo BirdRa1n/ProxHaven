@@ -37,11 +37,11 @@ impl PveClient {
     }
 
     /// Monta o endereço a partir de segmentos, sempre codificados.
-    pub(crate) fn endpoint(&self, segments: &[&str]) -> Url {
+    pub(crate) fn endpoint(&self, segments: &[impl AsRef<str>]) -> Url {
         let mut url = self.base.clone();
         url.set_path("/api2/json");
         if let Ok(mut path) = url.path_segments_mut() {
-            path.extend(segments);
+            path.extend(segments.iter().map(AsRef::as_ref));
         }
         url
     }
@@ -49,7 +49,7 @@ impl PveClient {
     pub(crate) async fn get<T: DeserializeOwned>(
         &self,
         ticket: Option<&Ticket>,
-        segments: &[&str],
+        segments: &[impl AsRef<str>],
         query: &[(&str, &str)],
     ) -> Result<T, PveError> {
         let request = self.http.request(Method::GET, self.endpoint(segments)).query(query);
@@ -59,7 +59,7 @@ impl PveClient {
     pub(crate) async fn post<T: DeserializeOwned>(
         &self,
         ticket: Option<&Ticket>,
-        segments: &[&str],
+        segments: &[impl AsRef<str>],
         form: &[(&str, &str)],
     ) -> Result<T, PveError> {
         let mut request = self.http.request(Method::POST, self.endpoint(segments)).form(form);
