@@ -18,6 +18,7 @@ pub fn router(state: AppState) -> Router {
         .route("/auth/logout", post(auth::logout))
         .route("/auth/me", get(auth::me))
         .route("/overview", get(overview::show))
+        .route("/live", get(overview::live))
         .route("/migration", get(overview::migration))
         .route("/prefs", put(overview::save_prefs))
         .route("/nodes/{node}/history", get(guests::node_history))

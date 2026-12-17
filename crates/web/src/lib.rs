@@ -6,6 +6,7 @@ mod config;
 mod db;
 mod error;
 mod limiter;
+mod live;
 mod overview;
 mod routes;
 mod security;

@@ -11,7 +11,7 @@ repository = "https://github.com/BirdRa1n/WG-Manager"
 publish = false
 
 [workspace.dependencies]
-axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "query", "tokio", "ws"] }
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "original-uri", "query", "tokio", "ws"] }
 axum-server = { version = "0.9.2", default-features = false, features = ["tls-rustls-no-provider"] }
 futures-util = "0.3.34"
 hyper = { version = "1", features = ["http1"] }

@@ -3,12 +3,13 @@ use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use axum::extract::FromRequestParts;
+use axum::extract::{FromRequestParts, OriginalUri};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, Method, header};
 use pve_client::{PendingTfa, PveError, Ticket};
 use tokio::sync::{Mutex as AsyncMutex, watch};
 
+use crate::live::Live;
 use crate::overview::Cache;
 use crate::{ApiError, AppState};
 
@@ -57,6 +58,7 @@ pub struct Session {
     active: Mutex<Instant>,
     closed: watch::Sender<bool>,
     pub(crate) cache: AsyncMutex<Cache>,
+    pub(crate) live: Live,
 }
 
 impl Session {
@@ -111,6 +113,7 @@ impl Sessions {
             active: Mutex::new(now),
             closed: watch::Sender::new(false),
             cache: AsyncMutex::default(),
+            live: Live::default(),
         };
         let mut open = lock(&self.open);
         open.retain(|_, s| !s.expired(now) || close(s));
@@ -195,7 +198,9 @@ impl FromRequestParts<AppState> for CurrentUser {
             }
         }
         // A atualização automática não conta como atividade de quem usa o painel.
-        if parts.uri.path() != "/api/live" {
+        let automatic = parts.extensions.get::<OriginalUri>().is_some_and(|uri| uri.path() == "/api/live")
+            || parts.headers.contains_key("x-proxhaven-background");
+        if !automatic {
             session.touch(now);
         }
         Ok(Self { userid: session.userid.clone(), id, session })

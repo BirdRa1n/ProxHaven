@@ -97,8 +97,11 @@ pub async fn load(state: &AppState, user: &CurrentUser) -> Result<Overview, ApiE
         }
         external(&data, &guests)
     });
-    let at = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64;
-    Ok(Overview { nodes, guests, storages, alerts, external, at })
+    Ok(Overview { nodes, guests, storages, alerts, external, at: now_millis() })
+}
+
+pub fn now_millis() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
 }
 
 /// Relatório da migração, sempre com dados recém-lidos.
