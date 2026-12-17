@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 use std::fs::{DirBuilder, Permissions};
 use std::future::Future;
 use std::io::{self, Write as _};
+use std::net::Ipv4Addr;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -16,7 +17,7 @@ use std::time::Duration;
 use aws_lc_rs::digest::{SHA256, digest};
 use base64::Engine;
 use base64::prelude::{BASE64_STANDARD, BASE64_STANDARD_NO_PAD};
-use network::{Hostname, PortNumber, User};
+use network::{Hostname, Iface, PortNumber, User};
 use pve_client::Secret;
 use tempfile::TempDir;
 use tokio::io::AsyncWriteExt;
@@ -50,7 +51,7 @@ pub enum RunError {
 }
 
 /// Scripts fixos, escolhidos por variante.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub enum Script {
     /// Só leitura. A saída é lida com [`State::parse`].
     ReadState,
@@ -58,6 +59,67 @@ pub enum Script {
     ApplyChains(String),
     /// Grava as regras atuais para valerem depois de reiniciar. Veja [`persisted`].
     Persist,
+    /// Conteúdo de `/etc/wireguard/<interface>.conf`. Tem a chave privada: nunca registre a saída.
+    ReadWireguard(Iface),
+    /// Substitui a configuração, guardando a anterior, e aplica sem derrubar a interface ligada.
+    WriteWireguard {
+        iface: Iface,
+        text: Secret,
+    },
+    /// Instala o WireGuard se faltar, grava a configuração e liga a interface ao iniciar. Com `port`,
+    /// libera a porta UDP no firewall da máquina.
+    InstallWireguard {
+        iface: Iface,
+        text: Secret,
+        port: Option<PortNumber>,
+    },
+    /// Desliga a interface e guarda a configuração com outro nome.
+    RemoveWireguard(Iface),
+    /// Pacote vazio para o endereço, só para o WireGuard iniciar o contato.
+    Kick(Ipv4Addr),
+    /// Agenda, na própria máquina, a volta às cadeias do WG Manager. Falha se não puder agendar.
+    Arm {
+        seconds: u32,
+    },
+    /// Cancela a volta agendada. Veja [`disarmed`].
+    Disarm,
+    /// Volta às cadeias do WG Manager agora.
+    Rollback,
+    Legacy(LegacyAction),
+    /// Regras, arquivo de regras e configurações do WireGuard. Veja [`backup_files`].
+    Backup,
+    /// Inicia `proxhaven-guest-task@<id>` sem esperar.
+    StartTask(TaskId),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LegacyAction {
+    /// Para e impede de iniciar com a máquina.
+    Stop,
+    Start,
+    /// Mostra o estado do serviço, como o `systemctl is-active`.
+    Status,
+}
+
+/// Identificador de tarefa no formato de UUID.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct TaskId(String);
+
+impl TaskId {
+    pub fn random() -> io::Result<Self> {
+        let hex = nonce()?;
+        Ok(Self(format!("{}-{}-4{}-a{}-{}", &hex[..8], &hex[8..12], &hex[13..16], &hex[17..20], &hex[20..])))
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        let groups: Vec<_> = text.split('-').map(str::len).collect();
+        let hex = text.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b) || b == b'-');
+        (hex && groups == [8, 4, 4, 4, 12]).then(|| Self(text.to_owned()))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 impl Script {
@@ -67,7 +129,33 @@ impl Script {
             Self::ReadState => (format!("mark='#pxh:{}'\n", nonce()?), READ_STATE),
             Self::ApplyChains(rules) => (value("rules", rules)?, APPLY_CHAINS),
             Self::Persist => (String::new(), PERSIST),
+            Self::ReadWireguard(iface) => (word("iface", iface.as_str())?, READ_WIREGUARD),
+            Self::WriteWireguard { iface, text } => {
+                (word("iface", iface.as_str())? + &value("text", text.expose())?, WRITE_WIREGUARD)
+            }
+            Self::InstallWireguard { iface, text, port } => {
+                let port = port.map(|p| p.to_string()).unwrap_or_default();
+                let values = word("iface", iface.as_str())? + &value("text", text.expose())? + &word("port", &port)?;
+                (values, INSTALL_WIREGUARD)
+            }
+            Self::RemoveWireguard(iface) => (word("iface", iface.as_str())?, REMOVE_WIREGUARD),
+            Self::Kick(ip) => (word("ip", &ip.to_string())?, KICK),
+            Self::Arm { seconds } => (word("seconds", &seconds.to_string())?, ARM),
+            Self::Disarm => (String::new(), DISARM),
+            Self::Rollback => (String::new(), ROLLBACK),
+            Self::Legacy(action) => {
+                let action = match action {
+                    LegacyAction::Stop => "stop",
+                    LegacyAction::Start => "start",
+                    LegacyAction::Status => "status",
+                };
+                (word("action", action)?, LEGACY)
+            }
+            Self::Backup => (format!("mark='#pxh:{}'\n", nonce()?), BACKUP),
+            Self::StartTask(id) => (word("id", id.as_str())?, START_TASK),
         };
+        let paths = "wgdir=/etc/wireguard rundir=/run/proxhaven-helper\n";
+        let values = format!("{paths}{values}");
         // Dentro de uma função, um script que chegue cortado não executa nada.
         Ok(Secret::new(format!(
             "main() {{\nset -euo pipefail\numask 077\nexport LC_ALL=C PATH=\"$PATH:/usr/local/sbin:/usr/sbin:/sbin\"\n\
@@ -94,6 +182,8 @@ section addresses
 ip -4 -o addr
 section default_route
 ip -4 route show default
+section neighbors
+ip -4 neigh
 section forwarding
 cat /proc/sys/net/ipv4/ip_forward
 section end
@@ -104,6 +194,173 @@ const APPLY_CHAINS: &str = r#"
 printf '%s' "$rules" | iptables-restore -w 5 --noflush --test
 printf '%s' "$rules" | iptables-restore -w 5 --noflush
 "#;
+
+const READ_WIREGUARD: &str = r#"
+cat "$wgdir/$iface.conf"
+"#;
+
+/// Escreve ao lado e troca de uma vez; `syncconf` aplica sem derrubar as conexões.
+macro_rules! WRITE_CONF_FN {
+    () => {
+        r#"
+write_conf() {
+conf="$wgdir/$iface.conf"
+mkdir -p "$wgdir"
+chmod 700 "$wgdir"
+if [ -e "$conf" ]; then cp -p "$conf" "$conf.pxh-$(date +%Y%m%d%H%M%S)"; fi
+printf '%s' "$text" > "$conf.pxh-new"
+mv -f "$conf.pxh-new" "$conf"
+}
+"#
+    };
+}
+
+const WRITE_WIREGUARD: &str = concat!(
+    r#"
+[ -e "$wgdir/$iface.conf" ]
+"#,
+    WRITE_CONF_FN!(),
+    r#"
+write_conf
+if ip link show "$iface" >/dev/null 2>&1; then
+  wg syncconf "$iface" <(wg-quick strip "$iface")
+fi
+"#
+);
+
+const INSTALL_WIREGUARD: &str = concat!(
+    WRITE_CONF_FN!(),
+    r#"
+if ! command -v wg-quick >/dev/null; then
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq
+  apt-get install -y -qq wireguard-tools
+fi
+write_conf
+mkdir -p /etc/sysctl.d
+printf 'net.ipv4.ip_forward=1\n' > /etc/sysctl.d/99-proxhaven.conf
+sysctl -qw net.ipv4.ip_forward=1
+systemctl enable "wg-quick@$iface.service"
+systemctl restart "wg-quick@$iface.service"
+if [ -n "$port" ]; then
+  iptables -w 5 -C INPUT -p udp --dport "$port" -j ACCEPT 2>/dev/null ||
+    iptables -w 5 -I INPUT 1 -p udp --dport "$port" -j ACCEPT
+fi
+"#
+);
+
+const REMOVE_WIREGUARD: &str = r#"
+conf="$wgdir/$iface.conf"
+systemctl disable --now "wg-quick@$iface.service" 2>/dev/null || true
+if ip link show "$iface" >/dev/null 2>&1; then wg-quick down "$iface"; fi
+if [ -e "$conf" ]; then mv -f "$conf" "$conf.pxh-removed-$(date +%Y%m%d%H%M%S)"; fi
+"#;
+
+const KICK: &str = r#"
+printf 'x' > "/dev/udp/$ip/9" || true
+"#;
+
+/// Religa o WG Manager antes de desligar o ProxHaven: o tráfego nunca fica sem dono.
+macro_rules! ROLLBACK_BODY {
+    () => {
+        r#"
+back() { # tabela cadeia antiga nossa
+  if iptables -w 5 -t "$1" -n -L "$3" >/dev/null 2>&1; then
+    iptables -w 5 -t "$1" -C "$2" -j "$3" 2>/dev/null || iptables -w 5 -t "$1" -I "$2" 1 -j "$3"
+  fi
+  while iptables -w 5 -t "$1" -D "$2" -j "$4" 2>/dev/null; do :; done
+}
+back filter FORWARD WGM-FWD PXH-FWD
+back nat PREROUTING WGM-PRE PXH-PRE
+back nat POSTROUTING WGM-POST PXH-POST
+"#
+    };
+}
+
+const ARM: &str = concat!(
+    r#"
+command -v systemd-run >/dev/null
+mkdir -p "$rundir"
+chmod 700 "$rundir"
+{ printf '#!/bin/bash\n'; cat <<'PXH_ROLLBACK'
+"#,
+    ROLLBACK_BODY!(),
+    r#"PXH_ROLLBACK
+} > "$rundir/rollback.sh"
+systemctl stop proxhaven-rollback.timer proxhaven-rollback.service 2>/dev/null || true
+systemctl reset-failed proxhaven-rollback.timer proxhaven-rollback.service 2>/dev/null || true
+systemd-run --quiet --unit=proxhaven-rollback --on-active="${seconds}s" --timer-property=AccuracySec=1s \
+  --description='ProxHaven: volta automática' /bin/bash "$rundir/rollback.sh"
+systemctl is-active --quiet proxhaven-rollback.timer
+"#
+);
+
+const DISARM: &str = r#"
+if systemctl is-active --quiet proxhaven-rollback.timer; then
+  systemctl stop proxhaven-rollback.timer
+  echo disarmed
+else
+  echo fired
+fi
+"#;
+
+const ROLLBACK: &str = concat!(
+    r#"
+systemctl stop proxhaven-rollback.timer 2>/dev/null || true
+"#,
+    ROLLBACK_BODY!()
+);
+
+const LEGACY: &str = r#"
+unit=wg-proxy-manager.service
+case "$action" in
+  stop) systemctl disable --now "$unit" ;;
+  start) systemctl enable --now "$unit" ;;
+esac
+systemctl is-active "$unit" || true
+"#;
+
+const BACKUP: &str = r#"
+section() { printf '%s %s\n' "$mark" "$1"; }
+printf '%s\n' "$mark"
+section rules
+iptables-save
+if [ -f /etc/iptables/rules.v4 ]; then
+  section rules.v4
+  cat /etc/iptables/rules.v4
+fi
+for conf in "$wgdir"/*.conf; do
+  [ -f "$conf" ] || continue
+  section "wireguard/${conf##*/}"
+  cat "$conf"
+done
+section end
+"#;
+
+const START_TASK: &str = r#"
+systemctl start --no-block "proxhaven-guest-task@$id.service"
+"#;
+
+/// Se [`Script::Disarm`] cancelou a volta antes de ela acontecer.
+pub fn disarmed(output: &Output) -> bool {
+    output.stdout.trim() == "disarmed"
+}
+
+/// Arquivos de [`Script::Backup`], com o nome de cada um. `None` se a saída estiver incompleta.
+pub fn backup_files(stdout: &str) -> Option<Vec<(String, String)>> {
+    let (mark, rest) = stdout.split_once('\n')?;
+    if !mark.starts_with("#pxh:") {
+        return None;
+    }
+    let mut files: Vec<(String, String)> = Vec::new();
+    for line in rest.split_inclusive('\n') {
+        match line.strip_prefix(mark) {
+            Some(name) => files.push((name.trim().to_owned(), String::new())),
+            None => files.last_mut()?.1.push_str(line),
+        }
+    }
+    (files.pop()?.0 == "end").then_some(files)
+}
 
 const PERSIST: &str = r#"
 dir=/etc/iptables
@@ -143,6 +400,15 @@ fn value(name: &str, text: &str) -> io::Result<String> {
     Ok(format!("IFS= read -r -d '' {name} <<'{end}' || true\n{text}{newline}{end}\n"))
 }
 
+/// Variável de uma linha, para os valores já validados. Uma quebra de linha no texto é recusada.
+fn word(name: &str, text: &str) -> io::Result<String> {
+    if text.contains(['\n', '\r', '\0']) {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "valor com quebra de linha"));
+    }
+    let end = format!("PXH_{}", nonce()?);
+    Ok(format!("IFS= read -r {name} <<'{end}' || true\n{text}\n{end}\n"))
+}
+
 /// Resultado de [`Script::ReadState`], ainda como texto de cada programa.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct State {
@@ -156,6 +422,8 @@ pub struct State {
     pub addresses: String,
     /// `ip -4 route show default`
     pub default_route: String,
+    /// `ip -4 neigh`
+    pub neighbors: String,
     pub forwarding: bool,
 }
 
@@ -184,6 +452,7 @@ impl State {
             wireguard: take("wireguard"),
             addresses: take("addresses")?,
             default_route: take("default_route")?,
+            neighbors: take("neighbors")?,
             forwarding: take("forwarding")?.trim() == "1",
         })
     }
