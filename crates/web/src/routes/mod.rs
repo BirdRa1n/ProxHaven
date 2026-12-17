@@ -1,4 +1,5 @@
 mod auth;
+mod console;
 mod guests;
 mod overview;
 
@@ -25,6 +26,8 @@ pub fn router(state: AppState) -> Router {
         .route("/guests/{node}/{kind}/{vmid}", get(guests::show))
         .route("/guests/{node}/{kind}/{vmid}/history", get(guests::history))
         .route("/guests/{node}/{kind}/{vmid}/power", post(guests::power))
+        .route("/guests/{node}/{kind}/{vmid}/console", post(console::open))
+        .route("/console/{id}", get(console::connect))
         .route("/tasks/{task}", get(guests::task));
     let missing = || async { ApiError::NOT_FOUND };
     Router::new()

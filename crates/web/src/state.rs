@@ -8,6 +8,7 @@ use tokio::sync::RwLock;
 
 use crate::Config;
 use crate::clock::Clock;
+use crate::console::Grants;
 use crate::db::Db;
 use crate::limiter::Limiter;
 use crate::session::Sessions;
@@ -43,6 +44,7 @@ struct Inner {
     limiter: Limiter,
     db: Db,
     running: Running,
+    consoles: Grants,
 }
 
 impl AppState {
@@ -58,6 +60,7 @@ impl AppState {
             limiter: Limiter::default(),
             db,
             running: Running::default(),
+            consoles: Grants::default(),
         })))
     }
 
@@ -83,6 +86,10 @@ impl AppState {
 
     pub(crate) fn db(&self) -> &Db {
         &self.0.db
+    }
+
+    pub(crate) fn consoles(&self) -> &Grants {
+        &self.0.consoles
     }
 
     pub(crate) fn running(&self) -> &Running {

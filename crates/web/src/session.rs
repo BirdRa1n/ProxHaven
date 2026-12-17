@@ -46,7 +46,7 @@ impl fmt::Debug for SessionId {
     }
 }
 
-fn random_token() -> String {
+pub(crate) fn random_token() -> String {
     rand::random::<[u8; 32]>().iter().map(|b| format!("{b:02x}")).collect()
 }
 

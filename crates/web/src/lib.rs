@@ -3,6 +3,7 @@
 mod assets;
 mod clock;
 mod config;
+mod console;
 mod db;
 mod error;
 mod limiter;
