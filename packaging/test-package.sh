@@ -29,5 +29,6 @@ apt-get remove -y proxhaven
 test ! -e /usr/bin/proxhaven-web
 test -s /var/lib/proxhaven/proxhaven.db
 apt-get purge -y proxhaven
-test ! -e /var/lib/proxhaven && test ! -e /etc/proxhaven
+test ! -e /var/lib/proxhaven
+test ! -e /etc/proxhaven
 echo "pacote conferido"

@@ -53,4 +53,15 @@ printf 'listen = "192.0.2.10:8787"\n# meu certificado\ntls_cert = "/a.pem"\ntls_
 setup --listen 100.64.0.7:8787 </dev/null
 check 'preserva as outras opções' '[[ $(config) == *100.64.0.7:8787* && $(config) != *192.0.2.10* && $(config) == *"# meu certificado"* && $(config) == *tls_key* ]]'
 
+own='LISTEN 0 128 0.0.0.0:8787 0.0.0.0:* users:(("proxhaven-web",pid=10,fd=9))'
+new_case; echo 'listen = "0.0.0.0:8787"' >"$root/etc/config.toml"; echo "$own" >"$root/ocupadas"
+setup --listen 100.64.0.7:8787 </dev/null
+check 'troca o endereço na mesma porta com o painel ligado' '[[ $(config) == *100.64.0.7:8787* ]]'
+
+new_case; printf '%s\n' '2: eno1 inet 203.0.113.9/24 scope global eno1' '3: vmbr0 inet 192.168.1.10/24 scope global vmbr0' >"$root/enderecos"
+setup <<<''
+check 'prefere um endereço privado' '[[ $(config) == *192.168.1.10:8787* ]]'
+new_case; echo '2: eno1 inet 203.0.113.9/24 scope global eno1' >"$root/enderecos"; setup <<<''
+check 'nunca sugere um endereço público' '[[ $(config) == *127.0.0.1:8787* ]]'
+
 exit "$((failures > 0))"

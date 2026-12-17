@@ -24,9 +24,11 @@ valid_listen() {
   ((10#${BASH_REMATCH[5]} >= 1 && 10#${BASH_REMATCH[5]} <= 65535))
 }
 
-# Endereços do servidor, com o do Tailscale primeiro.
+# Endereços do servidor: Tailscale, depois os privados e por fim os públicos.
 addresses() {
-  ip -o -4 addr show scope global | awk '{ split($4, a, "/"); print ($2 ~ /^tailscale/ ? 0 : 1), $2, a[1] }' |
+  ip -o -4 addr show scope global | awk '{ split($4, a, "/"); 
+    rank = $2 ~ /^tailscale/ ? 0 : (a[1] ~ /^(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\./ ? 1 : 2)
+    print rank, $2, a[1] }' |
     sort -s -n -k1,1 | cut -d' ' -f2-
 }
 
@@ -36,12 +38,17 @@ ask_listen() {
     names+=("$name")
     ips+=("$ip")
   done < <(addresses)
+  # Um endereço público só vale se for escolhido de propósito.
+  local suggestion=127.0.0.1
+  if ((${#ips[@]})) && [[ ${names[0]} == tailscale* || ${ips[0]} =~ ^(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\. ]]; then
+    suggestion=${ips[0]}
+  fi
   echo "Em qual endereço o ProxHaven deve atender?" >&2
   for i in "${!ips[@]}"; do echo "  $i) ${ips[$i]} (${names[$i]})" >&2; done
   echo "Você também pode digitar outro endereço. 0.0.0.0 atende em todas as redes." >&2
-  read -r -p "Escolha [${ips[0]:-127.0.0.1}]: " answer || answer=
+  read -r -p "Escolha [$suggestion]: " answer || answer=
   if [[ -z $answer ]]; then
-    answer=${ips[0]:-127.0.0.1}
+    answer=$suggestion
   elif [[ $answer =~ ^[0-9]{1,2}$ ]]; then
     answer=${ips[10#$answer]:-}
     [[ -n $answer ]] || fail "opção inexistente"
@@ -55,13 +62,14 @@ current_listen() {
   sed -n 's/^listen[[:space:]]*=[[:space:]]*"\(.*\)".*/\1/p' "$config" | head -n 1
 }
 
+# O próprio painel não conta: ele será reiniciado no endereço novo.
 in_use() {
   local address=${1%:*} port=${1##*:} used
   while read -r used; do
     [[ ${used##*:} == "$port" ]] || continue
     case ${used%:*} in "$address" | '*' | 0.0.0.0 | '[::]') return 0 ;; esac
     [[ $address != 0.0.0.0 ]] || return 0
-  done < <(ss -ltnH | awk '{ print $4 }')
+  done < <(ss -ltnHp | awk '!/"proxhaven-web"/ { print $4 }')
   return 1
 }
 

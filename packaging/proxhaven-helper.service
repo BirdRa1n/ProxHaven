@@ -6,10 +6,10 @@ After=pve-cluster.service
 [Service]
 ExecStart=/usr/libexec/proxhaven-helper
 Environment=PROXHAVEN_USER=proxhaven
-# Root, mas sem os poderes de root: só a capability que o iptables-save exige.
+# Root, mas sem os poderes de root: só o que o iptables-save exige. CAP_NET_RAW é para o modo legado.
 User=root
 Group=proxhaven
-CapabilityBoundingSet=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
 RuntimeDirectory=proxhaven
 RuntimeDirectoryMode=0750
 UMask=0077
