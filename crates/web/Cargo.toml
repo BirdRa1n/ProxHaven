@@ -42,3 +42,21 @@ tower.workspace = true
 [[bin]]
 name = "proxhaven-web"
 path = "src/main.rs"
+
+[package.metadata.deb]
+name = "proxhaven"
+maintainer = "ProxHaven <noreply@github.com>"
+copyright = "Colaboradores do ProxHaven"
+license-file = ["../../LICENSE", "0"]
+extended-description = "Painel alternativo para o Proxmox VE. Roda ao lado do painel oficial, em outra porta."
+section = "admin"
+depends = "$auto, adduser, iproute2, iptables"
+maintainer-scripts = "../../packaging/debian"
+assets = [
+  ["target/release/proxhaven-web", "usr/bin/", "755"],
+  ["target/release/proxhaven-helper", "usr/libexec/", "755"],
+  ["../../packaging/proxhaven-setup", "usr/sbin/", "755"],
+  ["../../packaging/proxhaven-web.service", "usr/lib/systemd/system/", "644"],
+  ["../../packaging/proxhaven-helper.service", "usr/lib/systemd/system/", "644"],
+  ["../../README.md", "usr/share/doc/proxhaven/", "644"],
+]

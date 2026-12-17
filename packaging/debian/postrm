@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+if [ -d /run/systemd/system ]; then
+  systemctl daemon-reload || true
+fi
+
+# Remover o pacote mantém configuração e dados; só o purge apaga.
+if [ "$1" = purge ]; then
+  rm -rf /etc/proxhaven /var/lib/proxhaven
+  if command -v deluser >/dev/null; then deluser --quiet --system proxhaven || true; fi
+fi

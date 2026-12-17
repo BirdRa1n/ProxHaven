@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+
+if [ -d /run/systemd/system ]; then
+  systemctl stop proxhaven-web proxhaven-helper || true
+  if [ "$1" = remove ]; then
+    systemctl disable proxhaven-web proxhaven-helper || true
+  fi
+fi

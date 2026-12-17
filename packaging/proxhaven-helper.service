@@ -1,0 +1,42 @@
+[Unit]
+Description=ProxHaven: leitura de dados do sistema
+Documentation=https://github.com/BirdRa1n/WG-Manager
+After=pve-cluster.service
+
+[Service]
+ExecStart=/usr/libexec/proxhaven-helper
+Environment=PROXHAVEN_USER=proxhaven
+# Root, mas sem os poderes de root: só a capability que o iptables-save exige.
+User=root
+Group=proxhaven
+CapabilityBoundingSet=CAP_NET_ADMIN
+RuntimeDirectory=proxhaven
+RuntimeDirectoryMode=0750
+UMask=0077
+Restart=on-failure
+RestartSec=5
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadOnlyPaths=-/etc/pve -/opt/wg-proxy-manager
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

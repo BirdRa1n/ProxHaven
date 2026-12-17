@@ -1,0 +1,30 @@
+#!/bin/sh
+set -e
+
+[ "$1" = configure ] || exit 0
+previous=$2
+
+if ! getent passwd proxhaven >/dev/null; then
+  adduser --quiet --system --group --no-create-home --home /var/lib/proxhaven proxhaven
+fi
+install -d -m 0750 -o root -g proxhaven /etc/proxhaven
+
+# Antes de uma versão nova abrir o banco, guarda uma cópia. O prerm já parou os serviços.
+if [ -n "$previous" ] && [ -f /var/lib/proxhaven/proxhaven.db ]; then
+  backup=/var/lib/proxhaven/backups/$previous
+  install -d -m 0700 -o proxhaven -g proxhaven /var/lib/proxhaven/backups "$backup"
+  cp -p /var/lib/proxhaven/proxhaven.db* "$backup/"
+fi
+
+if [ -d /run/systemd/system ]; then
+  systemctl daemon-reload
+  for service in proxhaven-helper proxhaven-web; do
+    if systemctl is-enabled --quiet "$service"; then
+      systemctl restart "$service" || echo "Aviso: $service não iniciou. Veja: journalctl -u $service" >&2
+    fi
+  done
+fi
+
+if [ ! -f /etc/proxhaven/config.toml ]; then
+  echo "ProxHaven instalado, mas ainda parado. Para escolher o endereço e iniciar: proxhaven-setup"
+fi
