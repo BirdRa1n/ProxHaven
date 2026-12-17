@@ -11,6 +11,7 @@ use crate::clock::Clock;
 use crate::db::Db;
 use crate::limiter::Limiter;
 use crate::session::Sessions;
+use crate::tasks::Running;
 
 /// Intervalos das consultas ao Proxmox.
 #[derive(Debug, Clone)]
@@ -41,6 +42,7 @@ struct Inner {
     sessions: Sessions,
     limiter: Limiter,
     db: Db,
+    running: Running,
 }
 
 impl AppState {
@@ -55,6 +57,7 @@ impl AppState {
             sessions: Sessions::default(),
             limiter: Limiter::default(),
             db,
+            running: Running::default(),
         })))
     }
 
@@ -80,6 +83,10 @@ impl AppState {
 
     pub(crate) fn db(&self) -> &Db {
         &self.0.db
+    }
+
+    pub(crate) fn running(&self) -> &Running {
+        &self.0.running
     }
 
     pub(crate) fn helper(&self) -> &HelperClient {

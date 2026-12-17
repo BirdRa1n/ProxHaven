@@ -74,7 +74,9 @@ pub struct TaskStatus {
 
 impl PveClient {
     pub async fn power(&self, ticket: &Ticket, guest: &GuestRef, action: PowerAction) -> Result<Upid, PveError> {
-        let upid: String = self.post(Some(ticket), &guest.path(&["status", action.as_str()]), &[]).await?;
+        // Sem esta opção, forçar parada esperaria um desligamento travado terminar.
+        let form: &[(&str, &str)] = if action == PowerAction::Stop { &[("overrule-shutdown", "1")] } else { &[] };
+        let upid: String = self.post(Some(ticket), &guest.path(&["status", action.as_str()]), form).await?;
         upid.parse().map_err(|e: InvalidUpid| PveError::Api { status: 200, message: e.to_string() })
     }
 

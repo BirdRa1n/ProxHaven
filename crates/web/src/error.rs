@@ -23,6 +23,10 @@ impl ApiError {
     pub const RATE_LIMITED: Self = Self::new(StatusCode::TOO_MANY_REQUESTS, "auth.rate_limited");
     pub const INVALID_CSRF: Self = Self::new(StatusCode::FORBIDDEN, "csrf.invalid");
     pub const NOT_FOUND: Self = Self::new(StatusCode::NOT_FOUND, "not_found");
+    pub const INVALID_REQUEST: Self = Self::new(StatusCode::UNPROCESSABLE_ENTITY, "request.invalid");
+    pub const TASK_BUSY: Self = Self::new(StatusCode::CONFLICT, "task.busy");
+    pub const MIGRATION_NOT_INSTALLED: Self = Self::new(StatusCode::NOT_FOUND, "migration.not_installed");
+    pub const MIGRATION_UNSUPPORTED: Self = Self::new(StatusCode::CONFLICT, "migration.unsupported");
     pub const INTERNAL: Self = Self::new(StatusCode::INTERNAL_SERVER_ERROR, "internal");
 }
 

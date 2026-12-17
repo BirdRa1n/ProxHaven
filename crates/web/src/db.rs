@@ -53,4 +53,25 @@ impl Db {
     pub fn language(&self, userid: &str) -> rusqlite::Result<Option<String>> {
         self.lock().query_row("SELECT language FROM prefs WHERE userid = ?1", [userid], |r| r.get(0)).optional()
     }
+
+    pub fn set_language(&self, userid: &str, language: &str) -> rusqlite::Result<()> {
+        let sql = "INSERT INTO prefs (userid, language) VALUES (?1, ?2)
+                   ON CONFLICT (userid) DO UPDATE SET language = excluded.language";
+        self.lock().execute(sql, [userid, language]).map(drop)
+    }
+
+    /// Registra uma ação antes de executá-la. Sem registro, a ação não acontece.
+    pub fn audit(&self, userid: &str, ip: &str, action: &str, target: &str) -> rusqlite::Result<i64> {
+        let db = self.lock();
+        let sql = "INSERT INTO audit (userid, ip, action, target, result) VALUES (?1, ?2, ?3, ?4, 'running')";
+        db.execute(sql, [userid, ip, action, target])?;
+        Ok(db.last_insert_rowid())
+    }
+
+    pub fn finish_audit(&self, entry: i64, result: &str) {
+        let sql = "UPDATE audit SET result = ?2 WHERE id = ?1";
+        if let Err(error) = self.lock().execute(sql, (entry, result)) {
+            tracing::error!(%error, entry, "não foi possível registrar o resultado da ação");
+        }
+    }
 }

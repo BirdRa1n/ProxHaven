@@ -9,6 +9,7 @@ use axum::http::{HeaderMap, Method, header};
 use pve_client::{PendingTfa, PveError, Ticket};
 use tokio::sync::{Mutex as AsyncMutex, watch};
 
+use crate::overview::Cache;
 use crate::{ApiError, AppState};
 
 pub const COOKIE: &str = "__Host-proxhaven";
@@ -55,6 +56,7 @@ pub struct Session {
     created: Instant,
     active: Mutex<Instant>,
     closed: watch::Sender<bool>,
+    pub(crate) cache: AsyncMutex<Cache>,
 }
 
 impl Session {
@@ -108,6 +110,7 @@ impl Sessions {
             created: now,
             active: Mutex::new(now),
             closed: watch::Sender::new(false),
+            cache: AsyncMutex::default(),
         };
         let mut open = lock(&self.open);
         open.retain(|_, s| !s.expired(now) || close(s));

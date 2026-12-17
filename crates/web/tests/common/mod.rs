@@ -59,7 +59,6 @@ pub async fn start_with(legacy: Option<&str>) -> Fixture {
         poll: Duration::from_millis(50),
         retry_max: Duration::from_millis(400),
         task_poll: Duration::from_millis(20),
-        ..Timing::default()
     };
     let state = AppState::new(config, timing).unwrap();
     Fixture { app: web::router(state.clone()), state, mock, dir }

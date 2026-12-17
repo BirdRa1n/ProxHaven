@@ -1,7 +1,9 @@
 mod auth;
+mod guests;
+mod overview;
 
 use axum::extract::DefaultBodyLimit;
-use axum::routing::{any, get, post};
+use axum::routing::{any, get, post, put};
 use axum::{Router, middleware};
 
 use crate::{ApiError, AppState, assets, security};
@@ -14,7 +16,15 @@ pub fn router(state: AppState) -> Router {
         .route("/auth/login", post(auth::login))
         .route("/auth/totp", post(auth::totp))
         .route("/auth/logout", post(auth::logout))
-        .route("/auth/me", get(auth::me));
+        .route("/auth/me", get(auth::me))
+        .route("/overview", get(overview::show))
+        .route("/migration", get(overview::migration))
+        .route("/prefs", put(overview::save_prefs))
+        .route("/nodes/{node}/history", get(guests::node_history))
+        .route("/guests/{node}/{kind}/{vmid}", get(guests::show))
+        .route("/guests/{node}/{kind}/{vmid}/history", get(guests::history))
+        .route("/guests/{node}/{kind}/{vmid}/power", post(guests::power))
+        .route("/tasks/{task}", get(guests::task));
     let missing = || async { ApiError::NOT_FOUND };
     Router::new()
         .nest("/api", api)
