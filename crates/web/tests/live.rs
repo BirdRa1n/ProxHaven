@@ -116,6 +116,28 @@ async fn recovers_after_outage() {
 }
 
 #[tokio::test]
+async fn passing_refusal_does_not_end_live_data() {
+    let fx = start().await;
+    let browser = fx.login("admin").await;
+    let mut events = listen(&browser).await;
+    events.next().await;
+    fx.mock.state().refuse_tickets = true;
+    while events.next().await.unwrap().0 != "stale" {}
+    fx.mock.state().refuse_tickets = false;
+    assert_eq!(events.next().await.unwrap().0, "overview");
+}
+
+#[tokio::test]
+async fn refused_ticket_ends_session_for_good() {
+    let fx = start().await;
+    let mut browser = fx.login("admin").await;
+    let mut events = listen(&browser).await;
+    fx.mock.state().refuse_tickets = true;
+    while events.next().await.unwrap().0 != "expired" {}
+    assert_eq!(browser.get("/api/auth/me").await.code(), "auth.expired", "o login é a única saída");
+}
+
+#[tokio::test]
 async fn logout_closes_stream() {
     let fx = start().await;
     let mut browser = fx.login("admin").await;

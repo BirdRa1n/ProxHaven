@@ -17,6 +17,8 @@ pub use report::{Count, Entity, Issue, KnownGuest, MigrationReport, report};
 pub enum LegacyError {
     #[error("banco do WG Manager não encontrado")]
     NotFound,
+    #[error("sem acesso ao banco do WG Manager: {0}")]
+    Io(#[from] std::io::Error),
     #[error("versão do banco do WG Manager não reconhecida")]
     UnsupportedSchema,
     #[error("falha ao ler o banco do WG Manager: {0}")]

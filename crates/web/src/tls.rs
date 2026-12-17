@@ -44,6 +44,6 @@ pub fn server_config(cert: &[u8], key: &[u8]) -> Result<rustls::ServerConfig, Bo
         .with_safe_default_protocol_versions()?
         .with_no_client_auth()
         .with_single_cert(chain, key)?;
-    config.alpn_protocols = vec![b"http/1.1".to_vec()];
+    config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
     Ok(config)
 }

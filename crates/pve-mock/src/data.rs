@@ -21,6 +21,8 @@ pub struct MockGuest {
     pub disk: u64,
     pub disk_max: u64,
     pub ip: Option<String>,
+    /// Valor de `ip=` em `net0`, só para containers.
+    pub fixed_ip: Option<String>,
     pub agent: bool,
 }
 
@@ -53,6 +55,7 @@ pub fn initial_state() -> State {
         disk,
         disk_max: 20 * GIB,
         ip: ip.map(Into::into),
+        fixed_ip: None,
         agent: false,
     };
     State {
@@ -67,6 +70,7 @@ pub fn initial_state() -> State {
         ],
         offline: false,
         refuse_renewal: false,
+        refuse_tickets: false,
         task_error: None,
         task_polls: 1,
         calls: Vec::new(),

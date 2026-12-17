@@ -169,7 +169,7 @@ impl PveClient {
         let config: HashMap<String, Value> = self.get(Some(ticket), &guest.path(&["config"]), &[]).await?;
         let text = |key: &str| config.get(key).and_then(Value::as_str);
         Ok(GuestDetail {
-            ip: self.guest_ip(ticket, guest).await,
+            ip: self.guest_ip(ticket, guest).await.or_else(|| fixed_ip(guest.kind, &config)),
             os: text("ostype").unwrap_or_default().to_owned(),
             storage: match guest.kind {
                 GuestKind::Lxc => text("rootfs").and_then(storage_of),
@@ -231,6 +231,13 @@ impl GuestRef {
         path.extend(rest.iter().map(|s| (*s).to_owned()));
         path
     }
+}
+
+/// Endereço fixo da configuração, para containers desligados.
+fn fixed_ip(kind: GuestKind, config: &HashMap<String, Value>) -> Option<String> {
+    let net = config.get("net0").filter(|_| kind == GuestKind::Lxc)?.as_str()?;
+    let ip = net.split(',').find_map(|option| option.strip_prefix("ip="))?.split('/').next()?;
+    ip.parse::<std::net::Ipv4Addr>().ok().map(|ip| ip.to_string())
 }
 
 /// Primeira interface de rede de verdade; as criadas por Docker, VPNs e pontes só em último caso.

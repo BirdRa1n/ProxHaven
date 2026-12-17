@@ -48,3 +48,13 @@ test('mostra a simulação da migração', async ({ page, t }) => {
   await expect(page.getByRole('row', { name: t('migration.entity.rules') })).toContainText('17');
   await expect(page.getByText(t('migration.issue.host_rule_without_record.title'))).toBeVisible();
 });
+
+test('oito abas abertas continuam funcionando', async ({ page, context, t }) => {
+  // Cada aba mantém um canal ao vivo. Com HTTP/1.1, a sétima nem carregaria.
+  await login(page, t);
+  for (let i = 0; i < 7; i += 1) {
+    const tab = await context.newPage();
+    await tab.goto(GUEST);
+    await expect(tab.getByRole('heading', { level: 1, name: 'web-demo' })).toBeVisible();
+  }
+});

@@ -100,6 +100,7 @@ pub async fn bridge(state: AppState, user: CurrentUser, kind: GuestKind, browser
 fn typed(kind: GuestKind, data: &[u8]) -> bool {
     match kind {
         GuestKind::Lxc => data.starts_with(b"0:"),
-        GuestKind::Qemu => matches!(data.first(), Some(4 | 5)),
+        // 4 e 5 são teclado e mouse; 255 com 0 é a tecla na extensão do QEMU, usada pelo noVNC.
+        GuestKind::Qemu => matches!(data, [4 | 5, ..] | [255, 0, ..]),
     }
 }

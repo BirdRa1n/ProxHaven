@@ -31,6 +31,8 @@ impl PveClient {
             .https_only(true)
             .redirect(reqwest::redirect::Policy::none())
             .timeout(TIMEOUT)
+            // O Proxmox fecha conexões paradas por 5 segundos; reaproveitar uma nesse instante falharia.
+            .pool_idle_timeout(Duration::from_secs(3))
             .build()
             .map_err(|_| PveError::Unreachable)?;
         Ok(Self { http, tls: Arc::new(tls), base })

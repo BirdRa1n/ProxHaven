@@ -70,6 +70,16 @@ async fn stopped_guest_has_no_ip() {
 }
 
 #[tokio::test]
+async fn stopped_container_uses_its_fixed_address() {
+    let (mock, client, ticket) = connect("admin").await;
+    mock.state().guests.get_mut(&202).unwrap().fixed_ip = Some("192.0.2.22/24".into());
+    let detail = client.guest_detail(&ticket, &guest(GuestKind::Lxc, 202)).await.unwrap();
+    assert_eq!(detail.ip.as_deref(), Some("192.0.2.22"));
+    mock.state().guests.get_mut(&202).unwrap().fixed_ip = Some("dhcp".into());
+    assert_eq!(client.guest_detail(&ticket, &guest(GuestKind::Lxc, 202)).await.unwrap().ip, None);
+}
+
+#[tokio::test]
 async fn vm_without_agent_has_no_ip() {
     let (_mock, client, ticket) = connect("admin").await;
     let detail = client.guest_detail(&ticket, &guest(GuestKind::Qemu, 301)).await.unwrap();

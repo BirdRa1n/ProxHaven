@@ -40,6 +40,11 @@ impl Live {
         (receiver, !std::mem::replace(&mut *polling, true))
     }
 
+    /// A consulta terminou: quem abrir o painel depois começa outra.
+    fn stop(&self) {
+        *self.polling.lock().unwrap_or_else(PoisonError::into_inner) = false;
+    }
+
     /// Encerra a consulta, a menos que alguém tenha aberto o painel neste meio-tempo.
     fn stop_if_unused(&self) -> bool {
         let mut polling = self.polling.lock().unwrap_or_else(PoisonError::into_inner);
@@ -49,6 +54,9 @@ impl Live {
         !*polling
     }
 }
+
+/// Recusas seguidas do Proxmox até desistir da sessão. Uma só pode ser passageira.
+const MAX_REFUSALS: u32 = 3;
 
 pub fn stream(state: AppState, user: CurrentUser) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
     let (receiver, start) = user.session.live.subscribe();
@@ -104,19 +112,21 @@ async fn poll(state: AppState, user: CurrentUser) {
     let live = &user.session.live;
     // Descarta o que sobrou da última vez em que o painel esteve aberto.
     live.channel.send_modify(|s| *s = Snapshot { serial: s.serial, ..Snapshot::default() });
-    let mut failures = 0;
+    let (mut failures, mut refusals) = (0, 0);
     loop {
         let active = state.sessions().get(&user.id, state.clock().now()).is_some();
         let result = if active { overview::load(&state, &user).await } else { Err(ApiError::EXPIRED) };
         let delay = match result {
             Ok(overview) => {
-                failures = 0;
+                (failures, refusals) = (0, 0);
                 live.channel.send_modify(|s| {
                     *s = Snapshot { serial: s.serial + 1, overview: Some(Arc::new(overview)), ..Snapshot::default() };
                 });
                 state.timing().poll
             }
-            Err(ApiError::EXPIRED) => {
+            Err(ApiError::EXPIRED) if !active || refusals + 1 >= MAX_REFUSALS => {
+                state.sessions().remove(&user.id);
+                live.stop();
                 live.channel.send_modify(|s| s.expired = true);
                 return;
             }
@@ -127,6 +137,7 @@ async fn poll(state: AppState, user: CurrentUser) {
                     s.stale_since.get_or_insert(last);
                 });
                 failures += 1;
+                refusals = if error == ApiError::EXPIRED { refusals + 1 } else { 0 };
                 retry_delay(failures, state.timing().poll, state.timing().retry_max)
             }
         };

@@ -51,6 +51,23 @@ async fn missing_install_is_not_an_error() {
 }
 
 #[tokio::test]
+async fn unreadable_install_is_not_reported_as_missing() {
+    use std::os::unix::fs::PermissionsExt;
+    let fx = start(|c| {
+        let dir = c.legacy_db.parent().unwrap().join("fechada");
+        std::fs::create_dir(&dir).unwrap();
+        c.legacy_db = dir.join("data.db");
+        create_database(&c.legacy_db, &format!("{SCHEMA}{DATA}"));
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o000)).unwrap();
+    })
+    .await;
+    let reply = fx.legacy("admin").await;
+    std::fs::set_permissions(fx.dir.path().join("fechada"), std::fs::Permissions::from_mode(0o700)).unwrap();
+    // Na CI os testes rodam como root, que lê qualquer pasta.
+    assert!(matches!(reply, Response::Legacy(_)) || reply == error(HelperError::Internal), "{reply:?}");
+}
+
+#[tokio::test]
 async fn snapshot_is_removed() {
     let fx = start(|c| create_database(&c.legacy_db, "CREATE TABLE outra (id INTEGER);")).await;
     assert_eq!(fx.legacy("admin").await, error(HelperError::UnsupportedSchema));

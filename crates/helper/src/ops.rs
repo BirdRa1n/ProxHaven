@@ -80,7 +80,7 @@ fn read_copy(source: &Path, work_dir: &Path) -> Result<LegacyData, HelperError> 
     legacy::snapshot(source, &copy).and_then(|()| legacy::read(&copy)).map_err(|error| match error {
         LegacyError::NotFound => HelperError::NotInstalled,
         LegacyError::UnsupportedSchema => HelperError::UnsupportedSchema,
-        LegacyError::Sqlite(error) => {
+        error @ (LegacyError::Sqlite(_) | LegacyError::Io(_)) => {
             tracing::error!(%error, "falha ao ler o banco do WG Manager");
             HelperError::Internal
         }

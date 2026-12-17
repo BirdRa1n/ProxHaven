@@ -20,6 +20,18 @@ fn alert(code: &str, subject: &str) -> (String, String) {
 }
 
 #[tokio::test]
+async fn new_address_appears_soon_after_start() {
+    let fx = start().await;
+    let mut browser = fx.login("admin").await;
+    let address =
+        async |browser: &mut common::Browser| browser.get("/api/overview").await.body["guests"][2]["ip"].clone();
+    assert_eq!(address(&mut browser).await, serde_json::Value::Null, "o agente ainda não respondeu");
+    fx.mock.state().guests.get_mut(&301).unwrap().agent = true;
+    fx.state.clock().advance(std::time::Duration::from_secs(11));
+    assert_eq!(address(&mut browser).await, "192.0.2.31");
+}
+
+#[tokio::test]
 async fn overview_has_everything_for_the_home_page() {
     let fx = start().await;
     let reply = fx.login("admin").await.get("/api/overview").await;

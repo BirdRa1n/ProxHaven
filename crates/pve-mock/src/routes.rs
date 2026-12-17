@@ -77,6 +77,7 @@ async fn record(Extract(state): Extract<Shared>, request: Request, next: Next) -
 async fn authenticate(Extract(state): Extract<Shared>, mut request: Request, next: Next) -> Response {
     let headers = request.headers();
     let user = cookie(headers).and_then(|t| state.lock().unwrap().tickets.get(&t).cloned());
+    let user = user.filter(|_| !state.lock().unwrap().refuse_tickets);
     let Some(user) = user else {
         return fail(401, "No ticket");
     };
@@ -189,6 +190,9 @@ async fn config(
     } else {
         json!({ "ostype": "l26", "boot": "order=scsi0;net0", "scsi0": format!("local:vm-{vmid}-disk-0,size=20G") })
     };
+    if let Some(ip) = guest.fixed_ip.as_ref().filter(|_| kind == "lxc") {
+        config["net0"] = json!(format!("name=eth0,bridge=vmbr0,hwaddr=02:00:00:00:00:01,ip={ip},type=veth"));
+    }
     if guest.onboot {
         config["onboot"] = json!(1);
     }

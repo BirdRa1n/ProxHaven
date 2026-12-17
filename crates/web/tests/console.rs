@@ -147,6 +147,25 @@ async fn typing_counts_as_activity() {
 }
 
 #[tokio::test]
+async fn typing_in_a_vm_counts_as_activity() {
+    // Com o QEMU, o noVNC envia as teclas em uma mensagem estendida (255), não na padrão (4).
+    let key = vec![255, 0, 0, 1, 0, 0, 0, 97, 0, 0, 0, 30];
+    let image_request = vec![3, 1, 0, 0, 0, 0, 4, 0, 3, 0];
+    for (message, alive) in [(key, true), (image_request, false)] {
+        let fx = start().await;
+        let addr = serve(&fx).await;
+        let mut browser = fx.login("admin").await;
+        let console = open(&mut browser, "qemu/301").await;
+        let mut socket = connect(addr, &browser, &console, Some(&format!("https://{addr}"))).await.unwrap();
+        fx.state.clock().advance(40 * MINUTE);
+        socket.send(message.clone().into()).await.unwrap();
+        receive(&mut socket).await;
+        fx.state.clock().advance(40 * MINUTE);
+        assert_eq!(browser.get("/api/auth/me").await.status == StatusCode::OK, alive, "{message:?}");
+    }
+}
+
+#[tokio::test]
 async fn viewer_cannot_open_console() {
     let fx = start().await;
     let reply = fx.login("viewer").await.post("/api/guests/pve/lxc/201/console", json!({})).await;

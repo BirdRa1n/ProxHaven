@@ -1,3 +1,4 @@
+use std::io::ErrorKind;
 use std::path::Path;
 use std::time::Duration;
 
@@ -37,8 +38,11 @@ const SCHEMA: [(&str, &[&str]); 7] = [
 
 /// Faz uma cópia consistente, mesmo com o WG Manager em uso. A origem é aberta só para leitura.
 pub fn snapshot(source: &Path, dest: &Path) -> Result<(), LegacyError> {
-    if !source.is_file() {
-        return Err(LegacyError::NotFound);
+    // Falta de permissão não é o mesmo que o WG Manager não existir.
+    match std::fs::metadata(source) {
+        Err(error) if error.kind() == ErrorKind::NotFound => return Err(LegacyError::NotFound),
+        Err(error) => return Err(error.into()),
+        Ok(_) => {}
     }
     let from = Connection::open_with_flags(source, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     from.busy_timeout(Duration::from_secs(5))?;

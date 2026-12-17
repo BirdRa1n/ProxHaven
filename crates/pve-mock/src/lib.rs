@@ -28,6 +28,8 @@ pub struct State {
     pub offline: bool,
     /// Recusa a renovação de tickets.
     pub refuse_renewal: bool,
+    /// Responde 401 a qualquer ticket.
+    pub refuse_tickets: bool,
     /// Faz as próximas tarefas terminarem com este erro.
     pub task_error: Option<String>,
     /// Quantas consultas uma tarefa passa em execução antes de terminar.

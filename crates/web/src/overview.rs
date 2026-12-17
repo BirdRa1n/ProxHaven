@@ -15,6 +15,8 @@ use crate::{ApiError, AppState, CurrentUser};
 
 /// Configuração, endereço e acesso externo mudam pouco; são relidos a cada minuto.
 const SLOW_TTL: Duration = Duration::from_secs(60);
+/// Logo depois de ligar, a máquina ainda não tem endereço.
+const MISSING_IP_TTL: Duration = Duration::from_secs(10);
 const PARALLEL_DETAILS: usize = 6;
 const DISK_ALERT_PERCENT: u128 = 80;
 
@@ -118,10 +120,10 @@ async fn with_details(state: &AppState, ticket: &Ticket, guests: Vec<Guest>, cac
     let now = state.clock().now();
     let fresh = |cache: &Cache, g: &Guest| {
         // Ligar ou desligar muda o endereço, então invalida o que foi lido antes.
-        cache
-            .details
-            .get(&g.id)
-            .is_some_and(|(at, running, _)| *running == g.running && now.saturating_duration_since(*at) < SLOW_TTL)
+        cache.details.get(&g.id).is_some_and(|(at, running, detail)| {
+            let ttl = if g.running && detail.ip.is_none() { MISSING_IP_TTL } else { SLOW_TTL };
+            *running == g.running && now.saturating_duration_since(*at) < ttl
+        })
     };
     let stale: Vec<(GuestRef, bool)> =
         guests.iter().filter(|g| !fresh(cache, g)).map(|g| (g.id.clone(), g.running)).collect();

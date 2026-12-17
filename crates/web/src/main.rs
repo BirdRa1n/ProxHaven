@@ -1,11 +1,9 @@
 use std::error::Error;
-use std::net::SocketAddr;
-use std::sync::Arc;
+use std::net::TcpListener;
 use std::{env, fs, io};
 
-use axum_server::tls_rustls::RustlsConfig;
 use tracing_subscriber::EnvFilter;
-use web::{AppState, Config, Timing, router, tls};
+use web::{AppState, Config, Limits, Timing, router, tls};
 
 const DEFAULT_CONFIG: &str = "/etc/proxhaven/config.toml";
 
@@ -31,9 +29,9 @@ async fn run() -> Result<(), Box<dyn Error + Send + Sync>> {
     let listen = config.listen;
     let app = router(AppState::new(config, Timing::default())?);
 
+    let listener = TcpListener::bind(listen).map_err(|e| format!("não foi possível atender em {listen}: {e}"))?;
+    listener.set_nonblocking(true)?;
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "ProxHaven em https://{listen}");
-    axum_server::bind_rustls(listen, RustlsConfig::from_config(Arc::new(tls)))
-        .serve(app.into_make_service_with_connect_info::<SocketAddr>())
-        .await?;
+    web::serve(listener, tls, app, Limits::default()).await?;
     Ok(())
 }
