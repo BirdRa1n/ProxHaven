@@ -10,6 +10,28 @@ license = "MIT"
 repository = "https://github.com/BirdRa1n/WG-Manager"
 publish = false
 
+[workspace.dependencies]
+axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "query", "tokio", "ws"] }
+axum-server = { version = "0.9.2", default-features = false, features = ["tls-rustls-no-provider"] }
+futures-util = "0.3.34"
+hyper = { version = "1", features = ["http1"] }
+percent-encoding = "2.3"
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "crypto", "pem"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["form", "json", "query", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "logging", "std", "tls12"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+tokio = { version = "1.54.2", features = ["full"] }
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect", "handshake", "rustls-tls-native-roots"] }
+url = "2.5.9"
+zeroize = "1.8"
+
+legacy = { path = "crates/legacy" }
+protocol = { path = "crates/protocol" }
+pve-client = { path = "crates/pve-client" }
+pve-mock = { path = "crates/pve-mock" }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
