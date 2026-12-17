@@ -616,6 +616,7 @@ dependencies = [
  "protocol",
  "pve-client",
  "pve-mock",
+ "rusqlite",
  "rustls",
  "serde_json",
  "tempfile",

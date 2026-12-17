@@ -17,6 +17,7 @@ protocol.workspace = true
 pve-client.workspace = true
 rustls.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
@@ -24,7 +25,7 @@ url.workspace = true
 
 [dev-dependencies]
 pve-mock.workspace = true
-tempfile.workspace = true
+rusqlite.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 
 [[bin]]

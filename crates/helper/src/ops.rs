@@ -1,12 +1,19 @@
 use std::io;
+use std::path::Path;
+use std::process::Stdio;
+use std::time::Duration;
 
-use legacy::LegacyData;
+use legacy::{LegacyData, LegacyError};
 use protocol::{HelperError, Request, Response, TicketWire};
 use pve_client::{PveClient, PveError, Secret, Ticket};
 use rustls::pki_types::CertificateDer;
 use rustls::pki_types::pem::{Error as PemError, PemObject};
+use tokio::process::Command;
+use tokio::time::timeout;
 
 use crate::Config;
+
+const NAT_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub async fn handle(request: Request, config: &Config) -> Response {
     let result = match request {
@@ -55,5 +62,45 @@ async fn require_admin(auth: TicketWire, config: &Config) -> Result<(), HelperEr
 
 async fn legacy_snapshot(auth: TicketWire, config: &Config) -> Result<LegacyData, HelperError> {
     require_admin(auth, config).await?;
-    Ok(LegacyData::default())
+    let (source, work_dir) = (config.legacy_db.clone(), config.work_dir.clone());
+    let (data, nat) =
+        tokio::join!(tokio::task::spawn_blocking(move || read_copy(&source, &work_dir)), host_nat(&config.nat_command));
+    let mut data = data.map_err(|_| HelperError::Internal)??;
+    data.host_rules = legacy::parse_nat(&nat?);
+    Ok(data)
+}
+
+/// A cópia contém segredos: fica em uma pasta só do root e é apagada em qualquer caso.
+fn read_copy(source: &Path, work_dir: &Path) -> Result<LegacyData, HelperError> {
+    let dir = tempfile::Builder::new().prefix("proxhaven-").tempdir_in(work_dir).map_err(|error| {
+        tracing::error!(%error, "não foi possível criar a pasta temporária");
+        HelperError::Internal
+    })?;
+    let copy = dir.path().join("data.db");
+    legacy::snapshot(source, &copy).and_then(|()| legacy::read(&copy)).map_err(|error| match error {
+        LegacyError::NotFound => HelperError::NotInstalled,
+        LegacyError::UnsupportedSchema => HelperError::UnsupportedSchema,
+        LegacyError::Sqlite(error) => {
+            tracing::error!(%error, "falha ao ler o banco do WG Manager");
+            HelperError::Internal
+        }
+    })
+}
+
+/// Executa o comando da configuração, sem shell e sem argumentos vindos do pedido.
+async fn host_nat(command: &[String]) -> Result<String, HelperError> {
+    let (program, args) = command.split_first().ok_or(HelperError::Internal)?;
+    let run = Command::new(program).args(args).stdin(Stdio::null()).kill_on_drop(true).output();
+    match timeout(NAT_TIMEOUT, run).await {
+        Ok(Ok(output)) if output.status.success() => Ok(String::from_utf8_lossy(&output.stdout).into_owned()),
+        Ok(Ok(output)) => {
+            tracing::error!(status = %output.status, "o comando que lista as regras de NAT falhou");
+            Err(HelperError::Internal)
+        }
+        Ok(Err(error)) => {
+            tracing::error!(%error, "não foi possível listar as regras de NAT");
+            Err(HelperError::Internal)
+        }
+        Err(_) => Err(HelperError::Internal),
+    }
 }
