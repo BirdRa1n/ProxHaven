@@ -1,10 +1,10 @@
 # ProxHaven, entrega 2: rede e troca do WG Manager
 
-Situação: aguardando aprovação. Continua o [design da entrega 1](2026-12-17-proxhaven-entrega-1-design.md).
+Situação: aprovado em 17/12/2026, com Sites adiado. Continua o [design da entrega 1](2026-12-17-proxhaven-entrega-1-design.md).
 
 ## 1. Objetivo
 
-Gerenciar VPS, WireGuard, portas, Cloudflare e Sites pelo ProxHaven, trazer o que já existe e aposentar o
+Gerenciar VPS, WireGuard, portas e Cloudflare pelo ProxHaven, trazer o que já existe e aposentar o
 WG Manager. Ao final, um painel só cuida das máquinas e da rede.
 
 **Dá certo quando:** as portas e os domínios que funcionavam antes da troca funcionam depois, e é possível voltar atrás.
@@ -12,7 +12,7 @@ WG Manager. Ao final, um painel só cuida das máquinas e da rede.
 **Não pode acontecer:** perder acesso às VPS ou ao Proxmox; apagar regra, chave ou túnel sem confirmação; o painel
 dizer que uma porta está ativa quando a regra não existe.
 
-**Fora desta entrega:** scripts da comunidade, outros provedores de túnel, IPv6 nas portas, o firewall da nuvem e o
+**Fora desta entrega:** Sites (seção 9), scripts da comunidade, outros provedores de túnel, IPv6 nas portas, o firewall da nuvem e o
 do Proxmox, e trocar o nome do repositório.
 
 ## 2. O que existe hoje
@@ -40,7 +40,7 @@ Levantado em 17/12/2026, só com leitura, no servidor e nas duas VPS.
 | B. Montar do zero ao lado | Configuração limpa e chaves novas | Mexe em todas as máquinas, inclusive à mão |
 | C. Só importar os cadastros | Menor risco no primeiro dia | Dois painéis por tempo indefinido |
 
-Também foi decisão do usuário fazer tudo em uma entrega, e não em duas.
+Também foram decisões do usuário fazer tudo em uma entrega, e não em duas, e deixar Sites para depois.
 
 ## 4. Arquitetura
 
@@ -59,7 +59,7 @@ navegador ── proxhaven-web ──socket── proxhaven-helper ─┬─ ipt
 - **Trabalho sem usuário.** Sozinho, o helper só lê estados e corrige o IP de regras já autorizadas.
 - **VPS por SSH**, com o cliente `ssh` do sistema e a identidade de cada VPS fixada. Se ela mudar, o ProxHaven para e
   avisa. Nada é instalado nas VPS.
-- **Containers.** Instalar WireGuard, `cloudflared` ou Caddy roda em uma tarefa separada do systemd, com scripts que vêm
+- **Containers.** Instalar WireGuard ou `cloudflared` roda em uma tarefa separada do systemd, com scripts que vêm
   no pacote. Assim o helper continua com a proteção do systemd.
 
 Com isso, o helper passa a ter poder equivalente ao de root. A defesa deixa de ser o que ele *pode* fazer e passa a ser o
@@ -112,12 +112,13 @@ as grava para valerem depois de reiniciar. Regras de terceiros não são tocadas
 - Túneis sem máquina e o túnel do próprio servidor aparecem na lista e podem ser associados.
 - Dois endereços iguais no mesmo túnel recebem um aviso, pois só o primeiro vale.
 
-## 9. Sites
+## 9. Sites: adiado
 
-Vários endereços HTTPS em uma única porta 443, por meio de um Caddy em um container, como no WG Manager.
+O WG Manager também publica vários endereços HTTPS em uma única porta 443, com um Caddy em um container. A função nunca
+foi usada e exige 80 e 443 livres na VPS, o que hoje nenhuma das duas atende. O Cloudflare cobre os domínios em uso.
 
-Exige 80 e 443 livres na VPS. **Hoje nenhuma das duas atende a isso**, porque ambas têm `nginx`. A tela explica o motivo e
-sugere o Cloudflare. O ProxHaven não altera o `nginx` das VPS.
+A migração confere se há sites cadastrados. Se houver, avisa que eles não serão trazidos e não deixa a troca continuar
+sem uma confirmação específica.
 
 ## 10. A troca
 
@@ -145,7 +146,7 @@ Os túneis WireGuard não são reiniciados em nenhum momento da troca.
 
 ## 11. Telas
 
-Um novo item **Rede** no menu, com Portas, VPS, Cloudflare e Sites. A página de cada máquina passa a mostrar suas portas,
+Um novo item **Rede** no menu, com Portas, VPS e Cloudflare. A página de cada máquina passa a mostrar suas portas,
 túneis e endereços com ações. A visão geral avisa sobre regra ausente, VPS sem resposta e túnel parado. Segue o visual
 aprovado, nos três idiomas e em telas de celular.
 
