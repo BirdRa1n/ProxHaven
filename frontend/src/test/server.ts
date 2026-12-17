@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 
-type Handler = (body: unknown) => { status?: number; body?: unknown };
+type Reply = { status?: number; body?: unknown; headers?: Record<string, string> };
+export type Handler = (body: unknown) => Reply | Promise<Reply>;
 
 /** Simula a API do painel. As chaves são `GET /api/...`. */
 export function mockApi(routes: Record<string, Handler>) {
@@ -9,9 +10,9 @@ export function mockApi(routes: Record<string, Handler>) {
     const key = `${init.method ?? 'GET'} ${path}`;
     const body = init.body ? JSON.parse(String(init.body)) : undefined;
     calls.push({ key, body, headers: new Headers(init.headers) });
-    const reply = routes[key]?.(body) ?? { status: 404, body: { code: 'not_found' } };
+    const reply = (await routes[key]?.(body)) ?? { status: 404, body: { code: 'not_found' } };
     const status = reply.status ?? 200;
-    return new Response(status === 204 ? null : JSON.stringify(reply.body ?? null), { status });
+    return new Response(status === 204 ? null : JSON.stringify(reply.body ?? null), { status, headers: reply.headers });
   });
   return calls;
 }

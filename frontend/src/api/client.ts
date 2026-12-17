@@ -1,3 +1,4 @@
+import type { NetReply, NetworkRequest, NetworkView, TaskView } from './network-types';
 import type {
   ConsoleGrant,
   GuestPage,
@@ -20,6 +21,15 @@ export class ApiError extends Error {
 }
 
 let csrf = '';
+let clockSkew = 0;
+
+/** Hora do servidor, em milissegundos. Os prazos da rede são dele, e o relógio daqui pode estar errado. */
+export const serverNow = () => Date.now() + clockSkew;
+
+function syncClock(response: Response) {
+  const date = Date.parse(response.headers.get('date') ?? '');
+  if (Number.isFinite(date)) clockSkew = date - Date.now();
+}
 let onExpired = () => {};
 
 /** Avisado quando o servidor recusa a sessão, em qualquer chamada. */
@@ -42,8 +52,9 @@ async function request<T>(method: string, path: string, { body, background }: Op
   try {
     response = await fetch(`/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
-    throw new ApiError('network');
+    throw new ApiError('offline');
   }
+  syncClock(response);
   if (response.ok) return (response.status === 204 ? undefined : await response.json()) as T;
   const problem = (await response.json().catch(() => ({}))) as { code?: string; detail?: string };
   const error = new ApiError(problem.code ?? 'internal', problem.detail);
@@ -73,5 +84,12 @@ export const api = {
     request<{ task: string }>('POST', `/guests/${guestPath(g)}/power`, { body: { action } }),
   task: (id: string) => request<TaskStatus>('GET', `/tasks/${encodeURIComponent(id)}`, { background: true }),
   console: (g: GuestRef) => request<ConsoleGrant>('POST', `/guests/${guestPath(g)}/console`),
+  network: (options?: Options) => request<NetworkView>('GET', '/network', options),
+  changeNetwork: (body: NetworkRequest) => request<NetReply>('POST', '/network', { body }),
+  async networkTask(id: string): Promise<TaskView | null> {
+    const body: NetworkRequest = { revision: null, op: { op: 'show_task', id } };
+    const reply = await request<NetReply>('POST', '/network', { body, background: true });
+    return reply.reply === 'task' ? reply.task : null;
+  },
   migration: () => request<MigrationReport>('GET', '/migration'),
 };

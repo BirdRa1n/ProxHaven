@@ -5,7 +5,7 @@ import { useT } from '../i18n';
 import { Button, Confirm, Problem } from '../ui';
 
 const POLL_MS = 1000;
-const RETRYABLE = ['network', 'pve.unreachable'];
+const RETRYABLE = ['offline', 'pve.unreachable'];
 
 type State =
   | { kind: 'idle' }

@@ -1,4 +1,5 @@
 import { type ButtonHTMLAttributes, type CSSProperties, type ReactNode, useId, useLayoutEffect, useRef } from 'react';
+import i18next from 'i18next';
 import { ApiError } from '../api/client';
 import { currentLanguage, type Language, LANGUAGES, useT } from '../i18n';
 
@@ -25,8 +26,14 @@ export function Button({ variant = 'secondary', className = '', ...props }: Butt
   return <button type="button" {...props} className={`button ${variant} ${className}`} />;
 }
 
+export type Tone = 'on' | 'off' | 'warn' | 'bad';
+
+export function Status({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return <span className={`badge ${tone}`}>{children}</span>;
+}
+
 export function Badge({ on, children }: { on: boolean; children: ReactNode }) {
-  return <span className={`badge ${on ? 'on' : 'off'}`}>{children}</span>;
+  return <Status tone={on ? 'on' : 'off'}>{children}</Status>;
 }
 
 const RADIUS = 34;
@@ -63,10 +70,10 @@ export function Meter({ value, color }: { value: number; color: string }) {
   );
 }
 
-export function Confirm({ title, text, action, danger, onConfirm, onCancel }: { title: string; text: string; action: string; danger?: boolean; onConfirm: () => void; onCancel: () => void }) {
-  const t = useT();
+/** Janela sobre a tela. `locked` impede que ela feche antes da hora. */
+export function Dialog({ title, role, describedBy, locked, onCancel, children }: { title: string; role?: 'alertdialog'; describedBy?: string; locked?: boolean; onCancel: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [titleId, textId] = [useId(), useId()];
+  const titleId = useId();
   // Precisa fechar antes de sair da tela, para o foco voltar ao botão que abriu.
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -74,18 +81,69 @@ export function Confirm({ title, text, action, danger, onConfirm, onCancel }: { 
     return () => dialog?.close();
   }, []);
   return (
-    <dialog ref={ref} role="alertdialog" aria-labelledby={titleId} aria-describedby={textId} onCancel={onCancel}>
+    <dialog
+      ref={ref}
+      role={role}
+      aria-labelledby={titleId}
+      aria-describedby={describedBy}
+      onCancel={(event) => {
+        if (locked) event.preventDefault();
+        else onCancel();
+      }}
+      // O navegador fecha à força no segundo Esc seguido.
+      onClose={() => !ref.current?.open && onCancel()}
+    >
       <h2 id={titleId}>{title}</h2>
+      {children}
+    </dialog>
+  );
+}
+
+interface ConfirmProps {
+  title: string;
+  text: string;
+  action: string;
+  danger?: boolean;
+  busy?: boolean;
+  /** Falta alguma coisa para poder confirmar. */
+  blocked?: boolean;
+  children?: ReactNode;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+export function Confirm({ title, text, action, danger, busy, blocked, children, onConfirm, onCancel }: ConfirmProps) {
+  const t = useT();
+  const textId = useId();
+  return (
+    <Dialog title={title} role="alertdialog" describedBy={textId} locked={busy} onCancel={onCancel}>
       <p id={textId}>{text}</p>
+      {children}
       <div className="dialog-actions">
-        <Button onClick={onCancel} autoFocus>
+        <Button onClick={onCancel} disabled={busy} autoFocus>
           {t('app.cancel')}
         </Button>
-        <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm}>
+        <Button variant={danger ? 'danger' : 'primary'} disabled={busy || blocked} onClick={onConfirm}>
           {action}
         </Button>
       </div>
-    </dialog>
+    </Dialog>
+  );
+}
+
+/** Rótulo, campo e explicação, ligados para o leitor de tela. */
+export function Field({ label, hint, children }: { label: string; hint?: string; children: (props: { id: string; 'aria-describedby'?: string }) => ReactNode }) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      {children({ id, 'aria-describedby': hint && `${id}-hint` })}
+      {hint && (
+        <p id={`${id}-hint`} className="hint">
+          {hint}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -97,12 +155,15 @@ export function Problem({ error, title, onRetry }: { error: unknown; title?: str
     <div role="alert" className="notice bad">
       {title && <div className="strong">{title}</div>}
       <div>{t(`errors.${code}`, { defaultValue: t('errors.internal') })}</div>
-      {detail && (
-        <details>
-          <summary>{t('app.details')}</summary>
-          <code>{detail}</code>
-        </details>
-      )}
+      {detail &&
+        (i18next.exists(`errors.detail.${code}`) ? (
+          <div className="strong">{t(`errors.detail.${code}`, { detail })}</div>
+        ) : (
+          <details>
+            <summary>{t('app.details')}</summary>
+            <code>{detail}</code>
+          </details>
+        ))}
       {onRetry && <Button onClick={onRetry}>{t('app.retry')}</Button>}
     </div>
   );
