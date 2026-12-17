@@ -13,8 +13,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use network::{Hostname, Iface, Name, Path as NetPath, PortNumber, Protocol, User, WgKey};
 use protocol::network::{
-    Grant, PeerRole, Reach, RouteView, Seen, Stage, TakeoverView, Target, TunnelPlace, TunnelState, TunnelView,
-    VpsState,
+    Grant, PeerRole, PeerView, Reach, RouteView, Seen, Stage, TakeoverView, Target, TunnelPlace, TunnelState,
+    TunnelView, VpsState,
 };
 use pve_client::Secret;
 use rusqlite::types::{FromSqlError, Type, Value, ValueRef};
@@ -278,17 +278,20 @@ entity!(
     }
 );
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct VpsSeen {
     pub state: VpsState,
     /// Identidade SSH apresentada e ainda não confirmada.
     pub host_key: Option<String>,
     pub checked_at: Option<i64>,
+    /// Participantes vistos na VPS que o painel não cadastrou.
+    #[serde(default)]
+    pub others: Vec<PeerView>,
 }
 
 impl Default for VpsSeen {
     fn default() -> Self {
-        Self { state: VpsState::Untrusted, host_key: None, checked_at: None }
+        Self { state: VpsState::Untrusted, host_key: None, checked_at: None, others: Vec::new() }
     }
 }
 
@@ -339,13 +342,16 @@ pub struct Takeover {
     pub view: TakeoverView,
     /// Pasta das cópias de segurança já conferidas.
     pub backup: Option<PathBuf>,
+    /// Última entrada da auditoria antes da troca. As seguintes deixam de valer ao voltar.
+    #[serde(default)]
+    pub audit_from: i64,
 }
 
 impl Default for Takeover {
     fn default() -> Self {
         let view =
             TakeoverView { stage: Stage::Idle, findings: Vec::new(), places: Vec::new(), changes_since: Vec::new() };
-        Self { view, backup: None }
+        Self { view, backup: None, audit_from: 0 }
     }
 }
 
@@ -465,6 +471,12 @@ impl View<'_> {
         let sealed: Option<Vec<u8>> =
             self.db.query_row(&sql, [id], |r| r.get(0)).optional()?.ok_or(StoreError::NotFound)?;
         Ok(sealed.map(|sealed| self.vault.open_sealed(&of.owner(), &sealed)).transpose()?)
+    }
+
+    /// Id que o próximo [`Tx::add`] sem id receberia. Serve para gerar as regras antes de gravar.
+    pub fn next_id<E: Entity>(&self) -> Result<i64> {
+        let sql = "SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name = ?1), 0) + 1";
+        Ok(self.db.query_row(sql, [E::TABLE], |r| r.get(0))?)
     }
 
     pub fn takeover(&self) -> Result<Takeover> {

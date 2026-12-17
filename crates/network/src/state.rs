@@ -76,6 +76,25 @@ pub fn hooks_input(now: &Snapshot, owner: Option<Owner>) -> String {
     text
 }
 
+/// Recria as cadeias do ProxHaven e ajusta os ganchos, cada tabela de uma vez.
+pub fn apply_input(chains: &Chains, now: &Snapshot, owner: Option<Owner>) -> String {
+    let hooks = hooks_input(now, owner);
+    let part = |table: &str| {
+        let start = hooks.find(&format!("*{table}\n")).map_or(0, |i| i + table.len() + 2);
+        let end = start + hooks[start..].find("COMMIT\n").unwrap_or(0);
+        hooks[start..end].to_owned()
+    };
+    let lines = |lines: &[String]| lines.iter().map(|l| format!("{l}\n")).collect::<String>();
+    format!(
+        "*filter\n:{FORWARD} - [0:0]\n-F {FORWARD}\n{}{}COMMIT\n*nat\n:{PRE} - [0:0]\n:{POST} - [0:0]\n-F {PRE}\n-F {POST}\n{}{}{}COMMIT\n",
+        lines(&chains.forward),
+        part("filter"),
+        lines(&chains.pre),
+        lines(&chains.post),
+        part("nat"),
+    )
+}
+
 /// O que existe de fato em uma máquina, lido do `iptables-save`.
 #[derive(Debug, Clone, Default)]
 pub struct Snapshot {

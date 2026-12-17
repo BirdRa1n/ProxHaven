@@ -163,7 +163,12 @@ fn every_entity_survives_reopening() {
     let f = fixture();
     let store = f.store();
     let forward_seen = ForwardSeen { on_vps: Seen::Partial, on_host: Some(Seen::Active), reach: Reach::Closed };
-    let vps_seen = VpsSeen { state: VpsState::Ready, host_key: Some("SHA256:x".into()), checked_at: Some(7) };
+    let vps_seen = VpsSeen {
+        state: VpsState::Ready,
+        host_key: Some("SHA256:x".into()),
+        checked_at: Some(7),
+        ..VpsSeen::default()
+    };
     let peer_seen = PeerSeen { last_seen: Some(1_700_000_000), rx: u64::MAX, tx: 2 };
     let route_view = RouteView {
         host: "app.example.com".into(),

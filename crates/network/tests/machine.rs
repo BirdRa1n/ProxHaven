@@ -1,5 +1,5 @@
 use network::machine::{Route, addresses, default_route, listeners};
-use network::{Owner, PortNumber, Proto, Protocol, RuleState, Snapshot, hooks_input};
+use network::{Owner, PortNumber, Proto, Protocol, RuleState, Snapshot, apply_input, hooks_input};
 
 const VPS: &str = include_str!("fixtures/vps_nft.txt");
 const SS: &str = r#"tcp   LISTEN 0      511          0.0.0.0:80        0.0.0.0:*    users:(("nginx",pid=1,fd=6),("nginx",pid=2,fd=6))
@@ -102,4 +102,22 @@ fn the_old_panel_rules_are_read_the_same_way() {
     assert_eq!((read.unexpected(&empty), read.hooked()), (same.unexpected(&empty), true));
     assert_eq!(Snapshot::parse(&legacy).state_of(&empty, 15, false), RuleState::Disabled);
     assert!(read.foreign()[0].covers(PortNumber::new(1883).unwrap(), Protocol::Tcp));
+}
+
+#[test]
+fn applying_rebuilds_our_chains_and_takes_the_hooks() {
+    let before = legacy_machine();
+    let chains = network::vps_chains(
+        &[],
+        &network::VpsNet {
+            public: "ens3".to_owned().try_into().unwrap(),
+            wg: "wg0".to_owned().try_into().unwrap(),
+            gateway: None,
+        },
+    );
+    let text = apply_input(&chains, &Snapshot::parse(&before), Some(Owner::ProxHaven));
+    assert!(text.starts_with("*filter\n:PXH-FWD - [0:0]\n-F PXH-FWD\n-A PXH-FWD -m conntrack"), "{text}");
+    assert_eq!(text.matches("COMMIT").count(), 2);
+    let after = apply(&before, &text);
+    assert_eq!(Snapshot::parse(&after).owner(), Some(Owner::ProxHaven));
 }
