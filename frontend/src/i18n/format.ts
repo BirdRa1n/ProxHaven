@@ -31,6 +31,9 @@ export const fmt = {
   rate(value: Value) {
     return missing(value) ? EMPTY : `${fmt.bytes(value)}/s`;
   },
+  list(items: string[]) {
+    return new Intl.ListFormat(currentLanguage()).format(items);
+  },
   duration(seconds: number) {
     const [unit, count] =
       seconds >= 86400
