@@ -147,6 +147,18 @@ pub enum NetOp {
     CleanUp,
 }
 
+impl NetOp {
+    /// Só mostra; não exige a revisão nem altera nada.
+    pub fn is_read(&self) -> bool {
+        matches!(self, Self::Show | Self::ShowTask { .. })
+    }
+
+    /// Pode passar dos 30 s de uma operação comum.
+    pub fn is_slow(&self) -> bool {
+        !self.is_read()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "reply", rename_all = "snake_case")]
 pub enum NetReply {

@@ -168,17 +168,18 @@ async fn cached_legacy(state: &AppState, ticket: &Ticket, cache: &mut Cache) -> 
     data
 }
 
-async fn read_legacy(state: &AppState, ticket: &Ticket) -> Result<LegacyData, ApiError> {
+/// Ticket para o serviço root, só para administradores. Ele confere a permissão de novo.
+pub(crate) async fn admin_ticket(state: &AppState, ticket: &Ticket) -> Result<TicketWire, ApiError> {
     let permissions = state.call(|pve| async move { pve.permissions(ticket).await }).await?;
     if !permissions.has("/", "Sys.Modify") {
         return Err(PveError::Forbidden.into());
     }
     let (secret, csrf) = ticket.secrets();
-    let auth = TicketWire {
-        userid: ticket.userid.clone(),
-        ticket: secret.expose().to_owned(),
-        csrf: csrf.expose().to_owned(),
-    };
+    Ok(TicketWire { userid: ticket.userid.clone(), ticket: secret.expose().to_owned(), csrf: csrf.expose().to_owned() })
+}
+
+async fn read_legacy(state: &AppState, ticket: &Ticket) -> Result<LegacyData, ApiError> {
+    let auth = admin_ticket(state, ticket).await?;
     match state.helper().call(Request::LegacySnapshot { auth }).await {
         Ok(Response::Legacy(data)) => Ok(data),
         Ok(Response::Error { code: HelperError::NotInstalled }) => Err(ApiError::MIGRATION_NOT_INSTALLED),

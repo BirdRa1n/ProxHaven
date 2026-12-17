@@ -10,6 +10,7 @@ use std::time::Duration;
 use std::{fmt, io};
 
 use legacy::LegacyData;
+use network::{NetErrorCode, NetReply, NetworkRequest};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
@@ -19,6 +20,8 @@ pub const MAX_REQUEST: usize = 64 * 1024;
 pub const MAX_RESPONSE: usize = 8 * 1024 * 1024;
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
+/// Para operações que instalam ou mudam várias máquinas.
+const SLOW_CALL_TIMEOUT: Duration = Duration::from_secs(180);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", deny_unknown_fields)]
@@ -30,14 +33,31 @@ pub enum Request {
     LegacySnapshot {
         auth: TicketWire,
     },
+    /// Área de rede. Exige `Sys.Modify` em `/`, também para ver.
+    Network {
+        auth: TicketWire,
+        request: NetworkRequest,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Response {
-    Status { version: String },
-    Certificate { leaf_der: Vec<u8> },
+    Status {
+        version: String,
+    },
+    Certificate {
+        leaf_der: Vec<u8>,
+    },
     Legacy(LegacyData),
-    Error { code: HelperError },
+    Network(NetReply),
+    /// Recusa da área de rede, com o detalhe para a interface.
+    NetworkRefused {
+        code: NetErrorCode,
+        detail: Option<String>,
+    },
+    Error {
+        code: HelperError,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -98,11 +118,15 @@ impl HelperClient {
     }
 
     pub async fn call(&self, request: Request) -> io::Result<Response> {
+        let limit = match &request {
+            Request::Network { request, .. } if request.op.is_slow() => SLOW_CALL_TIMEOUT,
+            _ => CALL_TIMEOUT,
+        };
         let call = async {
             let mut stream = UnixStream::connect(&self.path).await?;
             write_frame(&mut stream, &request).await?;
             decode(&read_frame(&mut stream, MAX_RESPONSE).await?)
         };
-        tokio::time::timeout(CALL_TIMEOUT, call).await?
+        tokio::time::timeout(limit, call).await?
     }
 }

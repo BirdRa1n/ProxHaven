@@ -20,6 +20,7 @@ pub async fn handle(request: Request, config: &Config) -> Response {
         Request::Status => Ok(Response::Status { version: env!("CARGO_PKG_VERSION").into() }),
         Request::ProxmoxCertificate => certificate(config).map(|leaf_der| Response::Certificate { leaf_der }),
         Request::LegacySnapshot { auth } => legacy_snapshot(auth, config).await.map(Response::Legacy),
+        Request::Network { auth, .. } => require_admin(auth, config).await.and(Err(HelperError::Internal)),
     };
     result.unwrap_or_else(|code| Response::Error { code })
 }

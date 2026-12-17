@@ -1,6 +1,7 @@
 mod auth;
 mod console;
 mod guests;
+mod network;
 mod overview;
 
 use axum::extract::DefaultBodyLimit;
@@ -21,6 +22,7 @@ pub fn router(state: AppState) -> Router {
         .route("/overview", get(overview::show))
         .route("/live", get(overview::live))
         .route("/migration", get(overview::migration))
+        .route("/network", get(network::show).post(network::run))
         .route("/prefs", put(overview::save_prefs))
         .route("/nodes/{node}/history", get(guests::node_history))
         .route("/guests/{node}/{kind}/{vmid}", get(guests::show))
