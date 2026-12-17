@@ -18,7 +18,7 @@ export function mockApi(routes: Record<string, Handler>) {
 
 /** Canal ao vivo controlado pelo teste. */
 export class FakeEvents extends EventTarget {
-  static last: FakeEvents;
+  static last: FakeEvents | undefined;
   static CLOSED = 2;
   readyState = 1;
   constructor(public url: string) {
@@ -27,6 +27,17 @@ export class FakeEvents extends EventTarget {
   }
   close() {
     this.readyState = 2;
+  }
+  /** O canal é aberto logo depois de a tela aparecer, e não junto com ela. */
+  static async opened() {
+    return vi.waitFor(() => {
+      if (!FakeEvents.last) throw new Error('canal ao vivo ainda não aberto');
+      return FakeEvents.last;
+    });
+  }
+  static install() {
+    FakeEvents.last = undefined;
+    vi.stubGlobal('EventSource', FakeEvents);
   }
   emit(type: string, data: unknown) {
     this.dispatchEvent(new MessageEvent(type, { data: JSON.stringify(data) }));

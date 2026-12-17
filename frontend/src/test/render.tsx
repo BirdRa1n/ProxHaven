@@ -1,5 +1,4 @@
 import { act, render, screen } from '@testing-library/react';
-import { vi } from 'vitest';
 import type { GuestPage, Overview } from '../api/types';
 import { App } from '../App';
 import { guestPage, overview, SAMPLES } from './data';
@@ -9,7 +8,7 @@ type Routes = Parameters<typeof mockApi>[0];
 
 /** Abre o painel já autenticado em `path`, com o primeiro conjunto de dados ao vivo. */
 export async function openApp(path: string, { data = overview(), page = guestPage(), routes = {} }: { data?: Overview; page?: GuestPage; routes?: Routes } = {}) {
-  vi.stubGlobal('EventSource', FakeEvents);
+  FakeEvents.install();
   history.replaceState(null, '', path);
   const calls = mockApi({
     'GET /api/auth/me': () => ({ body: ME }),
@@ -20,6 +19,7 @@ export async function openApp(path: string, { data = overview(), page = guestPag
   });
   render(<App />);
   await screen.findByRole('navigation');
-  act(() => FakeEvents.last.emit('overview', data));
+  const events = await FakeEvents.opened();
+  act(() => events.emit('overview', data));
   return calls;
 }

@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import { App } from './App';
 import { FakeEvents, ME, mockApi } from './test/server';
 
@@ -11,7 +11,7 @@ const REALMS = [
 const expired = { status: 401, body: { code: 'auth.expired' } };
 
 beforeEach(() => {
-  vi.stubGlobal('EventSource', FakeEvents);
+  FakeEvents.install();
   history.replaceState(null, '', '/');
 });
 
@@ -39,9 +39,10 @@ test('expired_session_returns_to_page', async () => {
   await screen.findByRole('heading', { name: 'Simulação da migração' });
 
   valid = false;
-  FakeEvents.last.emit('expired', {});
+  const events = await FakeEvents.opened();
+  events.emit('expired', {});
   expect(await screen.findByText(/Sua sessão terminou/)).toBeTruthy();
-  expect(FakeEvents.last.readyState).toBe(2);
+  expect(events.readyState).toBe(2);
 
   await fillLogin();
   await screen.findByRole('heading', { name: 'Simulação da migração' });

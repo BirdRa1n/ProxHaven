@@ -17,10 +17,10 @@ test('home shows server, machines and access', async () => {
 
 test('stale_banner', async () => {
   await openApp('/');
-  act(() => FakeEvents.last.emit('stale', { since: new Date(2026, 0, 1, 10, 30).getTime() }));
+  act(() => FakeEvents.last!.emit('stale', { since: new Date(2026, 0, 1, 10, 30).getTime() }));
   expect(await screen.findByText(/não está respondendo. Dados de 10:30/)).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Servidor pve' })).toBeTruthy();
-  act(() => FakeEvents.last.emit('overview', overview()));
+  act(() => FakeEvents.last!.emit('overview', overview()));
   await waitFor(() => expect(screen.queryByText(/não está respondendo/)).toBeNull());
 });
 
@@ -74,7 +74,7 @@ test('machine page shows address, configuration and exposure', async () => {
 test('live data updates the open machine', async () => {
   await openApp('/machines/pve/lxc/201');
   await screen.findByRole('heading', { level: 1, name: 'web-demo' });
-  act(() => FakeEvents.last.emit('overview', overview({ guests: [guestRow({ cpu: 0.9 })] })));
+  act(() => FakeEvents.last!.emit('overview', overview({ guests: [guestRow({ cpu: 0.9 })] })));
   expect((await screen.findAllByText('90%')).length).toBeGreaterThan(0);
 });
 
@@ -95,6 +95,6 @@ test('removed_guest_message', async () => {
 test('a machine removed while open is explained', async () => {
   await openApp('/machines/pve/lxc/201');
   await screen.findByRole('heading', { level: 1, name: 'web-demo' });
-  act(() => FakeEvents.last.emit('overview', overview({ guests: [] })));
+  act(() => FakeEvents.last!.emit('overview', overview({ guests: [] })));
   expect(await screen.findByText('Esta máquina não existe mais no Proxmox.')).toBeTruthy();
 });
