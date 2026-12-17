@@ -81,7 +81,7 @@ test('partial and missing rules say where and offer to apply again', async () =>
   const calls = await ports(network({ forwards: [forward({ on_host: 'missing' })] }));
   expect(await screen.findByText('Incompleta')).toBeTruthy();
   expect(screen.getByText('Na VPS: ativa. No servidor: ausente.')).toBeTruthy();
-  await click('Aplicar de novo');
+  await click('Aplicar de novo a porta 8080');
   await waitFor(() => expect(opsOf(calls)[0]?.op).toEqual({ op: 'reapply', vps: 1 }));
 });
 

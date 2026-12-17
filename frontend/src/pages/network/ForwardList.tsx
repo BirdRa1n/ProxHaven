@@ -3,13 +3,13 @@ import type { ForwardView, NetIssue, Seen } from '../../api/network-types';
 import { useT } from '../../i18n';
 import { Button, Status, type Tone } from '../../ui';
 import type { LoadedNetwork } from './NetworkArea';
-import { ConfirmOp, useNames } from './parts';
+import { ConfirmOp, OpButton, useNames } from './parts';
 import { PortForm } from './PortForm';
 
 const TONES: Record<Seen, Tone> = { active: 'on', partial: 'warn', missing: 'bad', disabled: 'off', no_answer: 'warn' };
 
 /** Estado do caminho inteiro. Sem resposta de uma ponta, não se sabe se a porta funciona. */
-export function stateOf({ on_vps, on_host }: ForwardView): Seen {
+function stateOf({ on_vps, on_host }: ForwardView): Seen {
   if (on_vps === 'no_answer' || on_host === 'no_answer') return 'no_answer';
   return on_host === null || on_host === on_vps ? on_vps : 'partial';
 }
@@ -28,6 +28,11 @@ export function ForwardList({ net, forwards, showVps }: { net: LoadedNetwork; fo
             <Row net={net} forward={f} showVps={showVps} />
             {net.view.editable && (
               <div className="actions">
+                {['partial', 'missing'].includes(stateOf(f)) && (
+                  <OpButton net={net} op={{ op: 'reapply', vps: f.vps }} label={t('net.port.reapply_named', { port: f.port })}>
+                    {t('net.port.reapply')}
+                  </OpButton>
+                )}
                 <Button aria-label={t('net.port.edit_named', { port: f.port })} onClick={() => setEditing(f)}>
                   {t('net.port.edit')}
                 </Button>

@@ -29,7 +29,9 @@ export function Findings({ net }: { net: LoadedNetwork }) {
       <p className="muted">{t('net.switch.findings_hint')}</p>
       <div className="list divided findings">
         {findings.map((finding) => (
-          <Decision key={finding.id} net={net} finding={finding} />
+          <div key={finding.id}>
+            <Decision net={net} finding={finding} />
+          </div>
         ))}
       </div>
     </section>

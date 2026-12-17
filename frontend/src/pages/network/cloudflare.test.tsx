@@ -155,6 +155,12 @@ test('machine page hides network details from limited accounts', async () => {
   expect(calls.some((c) => c.key.endsWith('/api/network'))).toBe(false);
 });
 
+test('a broken port can be applied again from the machine page', async () => {
+  const calls = await openApp('/machines/pve/lxc/201', { routes: networkRoutes(network({ forwards: [forward({ on_vps: 'missing', on_host: 'missing' })] })) });
+  await click('Aplicar de novo a porta 8080');
+  await waitFor(() => expect(opsOf(calls)[0]?.op).toEqual({ op: 'reapply', vps: 1 }));
+});
+
 test('machine page is read only before the takeover', async () => {
   await openApp('/machines/pve/lxc/201', { routes: networkRoutes(network({ editable: false })) });
   const card = within(await guestNetwork());

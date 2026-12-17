@@ -26,7 +26,7 @@ export function PortChecks({ net, checks }: { net: LoadedNetwork; checks: PortCh
   };
   return (
     <section>
-      <h4>{t('net.switch.checks')}</h4>
+      <h3>{t('net.switch.checks')}</h3>
       <ul className="list">
         {checks.map((check) => {
           const result = compare(check);

@@ -21,7 +21,7 @@ const NEXT: Partial<Record<Stage['stage'], Step>> = {
 export function Takeover() {
   const t = useT();
   const net = useLoadedNetwork();
-  const { stage } = net.view.takeover;
+  const { stage, places } = net.view.takeover;
   const next = NEXT[stage.stage];
   return (
     <>
@@ -29,6 +29,15 @@ export function Takeover() {
         <h1>{t('net.takeover')}</h1>
         <p className="muted">{t('net.switch.intro')}</p>
       </header>
+      {/* Com o prazo correndo, a resposta vem antes de tudo. */}
+      {places.map(
+        (p) =>
+          p.state.state === 'trying' && (
+            <section key={p.state.until} className="card current">
+              <Countdown net={net} place={p} until={p.state.until} />
+            </section>
+          ),
+      )}
       {stage.stage === 'not_needed' && <p className="notice">{t('net.switch.not_needed')}</p>}
       {stage.stage === 'undone' && <p className="notice">{t('net.switch.undone')}</p>}
       {stage.stage === 'done' && <Done net={net} until={stage.undo_until} />}
@@ -147,7 +156,7 @@ function Places({ net }: { net: LoadedNetwork }) {
 function CurrentPlace({ net, place }: { net: LoadedNetwork; place: PlaceView }) {
   const t = useT();
   const { name, state } = place;
-  if (state.state === 'trying') return <Countdown key={state.until} net={net} place={place} until={state.until} />;
+  if (state.state === 'trying') return null;
   const back = state.state === 'rolled_back';
   return (
     <>

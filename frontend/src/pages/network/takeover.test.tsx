@@ -115,6 +115,13 @@ test('countdown offers to keep or go back now', async () => {
   await waitFor(() => expect(opsOf(calls)[1]?.op).toEqual({ op: 'give_back', place: { kind: 'vps', id: 1 } }));
 });
 
+test('the countdown comes before the list of steps', async () => {
+  await open(trying(100));
+  const timer = await screen.findByRole('timer');
+  const steps = screen.getByRole('list', { name: 'Etapas da troca' });
+  expect(timer.compareDocumentPosition(steps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
 test('countdown keeps the right time after reloading and with a wrong computer clock', async () => {
   const ahead = 600;
   const view = network({ editable: false, takeover: takeover(trying(ahead + 42)) });

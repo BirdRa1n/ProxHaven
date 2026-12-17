@@ -341,7 +341,8 @@
       "path_host": "Por el servidor Proxmox",
       "saved_now": "Guardado ahora: {{line}}.",
       "gone": "Este puerto se quitó mientras lo editabas. Cancela y abre uno nuevo si todavía lo necesitas.",
-      "via": "{{address}}. Camino: {{path}}."
+      "via": "{{address}}. Camino: {{path}}.",
+      "reapply_named": "Aplicar de nuevo el puerto {{port}}"
     },
     "server": {
       "intro": "Una VPS es un servidor alquilado con dirección pública. Recibe los accesos de internet y los envía a tu casa por un túnel WireGuard.",

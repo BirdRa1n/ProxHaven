@@ -54,9 +54,9 @@ export function Countdown({ net, place, until }: { net: LoadedNetwork; place: Pl
   const { name } = place;
   return (
     <div className="stack">
-      <h3 ref={heading} tabIndex={-1}>
+      <h2 ref={heading} tabIndex={-1}>
         {t('net.switch.trying', { name })}
-      </h3>
+      </h2>
       <p className="sr-only" aria-live="assertive" data-countdown="">
         {mark !== null && !over && t('net.switch.announce', { seconds: mark })}
       </p>
