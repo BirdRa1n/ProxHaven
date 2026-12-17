@@ -1,0 +1,85 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BrowserRouter, Link, Route, Routes } from 'react-router';
+import { ApiError, api, handleExpired } from './api/client';
+import { LiveProvider } from './api/live';
+import { SessionContext } from './api/session';
+import type { Me } from './api/types';
+import { type Language, setLanguage, useT } from './i18n';
+import { Layout } from './Layout';
+import { Home } from './pages/Home';
+import { Login } from './pages/Login';
+import { Migration } from './pages/Migration';
+import { Loading, Problem } from './ui';
+
+type Status = { kind: 'loading' } | { kind: 'login'; expired: boolean } | { kind: 'failed'; error: unknown } | { kind: 'ready'; me: Me };
+
+export function App() {
+  const [status, setStatus] = useState<Status>({ kind: 'loading' });
+
+  const load = useCallback(async () => {
+    try {
+      const me = await api.me();
+      if (me.language) setLanguage(me.language);
+      setStatus({ kind: 'ready', me });
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === 'auth.expired')) setStatus({ kind: 'failed', error });
+    }
+  }, []);
+
+  // O endereço não muda: depois de entrar, a pessoa volta para a mesma tela.
+  const expire = useCallback(
+    () => setStatus((s) => (s.kind === 'login' ? s : { kind: 'login', expired: s.kind === 'ready' })),
+    [],
+  );
+
+  useEffect(() => {
+    handleExpired(expire);
+    void load();
+  }, [expire, load]);
+
+  const me = status.kind === 'ready' ? status.me : null;
+  const session = useMemo(
+    () =>
+      me && {
+        me,
+        changeLanguage(language: Language) {
+          setLanguage(language);
+          api.savePrefs(language).catch(() => {});
+        },
+        logout() {
+          const leave = () => setStatus({ kind: 'login', expired: false });
+          api.logout().then(leave, leave);
+        },
+      },
+    [me],
+  );
+
+  if (status.kind === 'loading') return <Loading />;
+  if (status.kind === 'failed') return <Problem error={status.error} onRetry={() => void load()} />;
+  if (status.kind === 'login') return <Login expired={status.expired} onDone={load} />;
+  return (
+    <SessionContext.Provider value={session}>
+      <LiveProvider onExpired={expire}>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route index element={<Home />} />
+              <Route path="migration" element={<Migration />} />
+              <Route path="*" element={<Missing />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </LiveProvider>
+    </SessionContext.Provider>
+  );
+}
+
+function Missing() {
+  const t = useT();
+  return (
+    <>
+      <h1>{t('app.page_missing')}</h1>
+      <Link to="/">{t('app.go_home')}</Link>
+    </>
+  );
+}

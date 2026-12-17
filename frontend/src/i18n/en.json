@@ -1,0 +1,252 @@
+{
+  "app": {
+    "loading": "Loading",
+    "retry": "Try again",
+    "close": "Close",
+    "cancel": "Cancel",
+    "details": "Technical details",
+    "none": "None",
+    "yes": "Yes",
+    "no": "No",
+    "unknown": "Unknown",
+    "skip": "Skip to content",
+    "page_missing": "This page does not exist.",
+    "go_home": "Go to dashboard"
+  },
+  "nav": {
+    "label": "Main menu",
+    "home": "Dashboard",
+    "machines": "Machines",
+    "migration": "Migration",
+    "language": "Language",
+    "logout": "Sign out"
+  },
+  "login": {
+    "title": "Sign in to ProxHaven",
+    "hint": "Use your Proxmox account.",
+    "user": "User name",
+    "password": "Password",
+    "realm": "Realm",
+    "submit": "Sign in",
+    "totp_title": "Two-factor authentication",
+    "totp_hint": "Enter the code from your authenticator app.",
+    "code": "Code",
+    "verify": "Verify",
+    "back": "Use another account",
+    "expired": "Your session ended. Sign in again to pick up where you left off."
+  },
+  "metric": {
+    "cpu": "Processor",
+    "memory": "Memory",
+    "disk": "Disk",
+    "network": "Network traffic",
+    "threads_one": "{{count}} thread",
+    "threads_other": "{{count}} threads",
+    "cores_one": "{{count}} core",
+    "cores_other": "{{count}} cores",
+    "used_of": "{{used}} of {{total}}"
+  },
+  "chart": {
+    "ago": "24 h ago",
+    "now": "Now",
+    "reading": "{{value}} at {{time}}",
+    "no_reading": "No data at {{time}}",
+    "empty": "No data in the last 24 h",
+    "table": "View as table",
+    "time": "Time",
+    "value": "Value",
+    "scale": "Scale: {{min}} to {{max}}"
+  },
+  "home": {
+    "server": "Server {{name}}",
+    "uptime": "Proxmox VE {{version}}, up for {{time}}",
+    "offline": "Server offline",
+    "resources": "Resources",
+    "no_metrics": "Your account cannot see the server usage.",
+    "alerts": "Alerts",
+    "no_alerts": "Everything looks good.",
+    "running_one": "{{count}} running",
+    "running_other": "{{count}} running",
+    "stopped_one": "{{count}} stopped",
+    "stopped_other": "{{count}} stopped",
+    "name": "Name",
+    "state": "Status",
+    "cpu_24h": "CPU (24 h)",
+    "access": "Access",
+    "external": "External access",
+    "no_machines": "Your account has no access to any machine.",
+    "stale": "Proxmox is not responding. Data from {{time}}; retrying."
+  },
+  "alert": {
+    "disk_high": "{{name}} is low on disk",
+    "storage_high": "Storage {{name}} is almost full",
+    "used": "{{percent}} used",
+    "should_run": "{{name}} is stopped",
+    "should_run_hint": "It should start with the server",
+    "migration_one": "{{count}} migration mismatch",
+    "migration_other": "{{count}} migration mismatches",
+    "migration_hint": "Between WG Manager and the server"
+  },
+  "access": {
+    "lan": "Local network only",
+    "routes_one": "{{count}} Cloudflare route",
+    "routes_other": "{{count}} Cloudflare routes",
+    "ports_one": "Port {{ports}}",
+    "ports_other": "Ports {{ports}}",
+    "no_ports": "No published ports",
+    "no_server": "No VPS"
+  },
+  "guest": {
+    "running": "Running",
+    "stopped": "Stopped",
+    "up_for": "Up for {{time}}",
+    "lxc": "Container {{vmid}} on node {{node}}",
+    "qemu": "VM {{vmid}} on node {{node}}",
+    "address": "Address",
+    "local_address": "Local network address",
+    "no_ip": "No IP",
+    "ip_stopped": "The machine is stopped",
+    "ip_unknown": "Proxmox did not report the address. VMs need the QEMU guest agent.",
+    "exposure": "Internet access",
+    "onboot": "Starts with the server",
+    "config": "Configuration",
+    "storage": "Stored on",
+    "os": "System",
+    "storages": "Server storage",
+    "storages_hint": "Highlighted: used by this machine",
+    "this_storage": "used by this machine",
+    "disk_unknown": "Not reported by Proxmox",
+    "removed": "This machine no longer exists in Proxmox.",
+    "back": "Back to machines"
+  },
+  "action": {
+    "start": "Start",
+    "shutdown": "Shut down",
+    "reboot": "Restart",
+    "stop": "Force stop",
+    "console": "Open console",
+    "confirm": {
+      "shutdown": "Shut down {{name}}?",
+      "reboot": "Restart {{name}}?",
+      "stop": "Force stop {{name}}?"
+    },
+    "effect": {
+      "shutdown": "Services on this machine will be unavailable until it is started again.",
+      "reboot": "Services on this machine will be unavailable for a moment.",
+      "stop": "This is like pulling the plug: unsaved data may be lost."
+    },
+    "progress": {
+      "start": "Starting",
+      "shutdown": "Shutting down",
+      "reboot": "Restarting",
+      "stop": "Force stopping"
+    },
+    "done": {
+      "start": "Machine started",
+      "shutdown": "Machine shut down",
+      "reboot": "Machine restarted",
+      "stop": "Machine force stopped"
+    },
+    "failed": {
+      "start": "Could not start",
+      "shutdown": "Could not shut down",
+      "reboot": "Could not restart",
+      "stop": "Could not force stop"
+    }
+  },
+  "console": {
+    "title": "{{name}} console",
+    "connecting": "Connecting",
+    "connected": "Connected",
+    "lost": "Connection closed",
+    "reconnect": "Reconnect",
+    "back": "Back to machine",
+    "cad": "Send Ctrl+Alt+Del"
+  },
+  "migration": {
+    "title": "Migration simulation",
+    "intro": "What will be imported from WG Manager. Nothing is changed at this stage.",
+    "run": "Run again",
+    "type": "Type",
+    "total": "Found",
+    "ready": "No issues",
+    "issues": "Mismatches",
+    "no_issues": "No mismatches found.",
+    "entity": {
+      "vps": "VPS servers",
+      "rules": "Port forwards",
+      "guests": "Registered containers",
+      "tunnels": "Cloudflare tunnels",
+      "routes": "Cloudflare routes",
+      "credentials": "Credentials",
+      "sites": "Sites"
+    },
+    "issue": {
+      "disabled_but_active_on_host": {
+        "title": "Disabled in the panel, still active on the server",
+        "item": "Port {{port}}/{{protocol}}"
+      },
+      "host_rule_without_record": {
+        "title": "Server rules with no record in the panel",
+        "item": "Port {{port}}/{{protocol}} to {{target}}"
+      },
+      "unknown_target": {
+        "title": "Target does not belong to any known machine",
+        "item": "Port {{port}} to {{target}}"
+      },
+      "tunnel_without_guest": {
+        "title": "Tunnels with no container",
+        "item": "{{name}}"
+      },
+      "guest_missing": {
+        "title": "Containers that no longer exist in Proxmox",
+        "item": "{{name}} ({{vmid}})"
+      },
+      "missing_secret": {
+        "title": "Missing key or token",
+        "item": "{{name}} ({{type}})"
+      }
+    }
+  },
+  "unit": {
+    "day_one": "{{count}} day",
+    "day_other": "{{count}} days",
+    "hour_one": "{{count}} hour",
+    "hour_other": "{{count}} hours",
+    "minute_one": "{{count}} minute",
+    "minute_other": "{{count}} minutes"
+  },
+  "errors": {
+    "auth": {
+      "invalid": "Wrong user name or password.",
+      "totp_invalid": "Wrong or expired code.",
+      "rate_limited": "Too many attempts. Wait 10 minutes and try again.",
+      "expired": "Your session ended. Sign in again."
+    },
+    "csrf": {
+      "invalid": "The panel did not recognize this request. Reload the page."
+    },
+    "pve": {
+      "unreachable": "Proxmox is not responding.",
+      "forbidden": "Your Proxmox account is not allowed to do this.",
+      "certificate": "Could not verify the identity of Proxmox. Check the proxhaven-helper service.",
+      "error": "Proxmox rejected the operation."
+    },
+    "guest": {
+      "not_found": "This machine no longer exists in Proxmox."
+    },
+    "task": {
+      "busy": "Another action is already running on this machine."
+    },
+    "migration": {
+      "not_installed": "WG Manager is not installed on this server. There is nothing to migrate.",
+      "unsupported": "The WG Manager database is from a version ProxHaven does not recognize."
+    },
+    "request": {
+      "invalid": "Invalid request."
+    },
+    "not_found": "Not found.",
+    "internal": "Something failed in ProxHaven. Check the service log.",
+    "network": "Cannot reach ProxHaven."
+  }
+}

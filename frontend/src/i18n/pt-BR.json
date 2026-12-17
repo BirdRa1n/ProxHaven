@@ -1,0 +1,252 @@
+{
+  "app": {
+    "loading": "Carregando",
+    "retry": "Tentar de novo",
+    "close": "Fechar",
+    "cancel": "Cancelar",
+    "details": "Detalhes técnicos",
+    "none": "Nenhum",
+    "yes": "Sim",
+    "no": "Não",
+    "unknown": "Desconhecido",
+    "skip": "Ir para o conteúdo",
+    "page_missing": "Esta página não existe.",
+    "go_home": "Ir para o painel"
+  },
+  "nav": {
+    "label": "Menu principal",
+    "home": "Painel",
+    "machines": "Máquinas",
+    "migration": "Migração",
+    "language": "Idioma",
+    "logout": "Sair"
+  },
+  "login": {
+    "title": "Entrar no ProxHaven",
+    "hint": "Use a mesma conta do Proxmox.",
+    "user": "Usuário",
+    "password": "Senha",
+    "realm": "Domínio",
+    "submit": "Entrar",
+    "totp_title": "Segundo fator",
+    "totp_hint": "Digite o código do seu aplicativo autenticador.",
+    "code": "Código",
+    "verify": "Confirmar",
+    "back": "Usar outra conta",
+    "expired": "Sua sessão terminou. Entre de novo para continuar de onde parou."
+  },
+  "metric": {
+    "cpu": "Processador",
+    "memory": "Memória",
+    "disk": "Disco",
+    "network": "Tráfego de rede",
+    "threads_one": "{{count}} thread",
+    "threads_other": "{{count}} threads",
+    "cores_one": "{{count}} núcleo",
+    "cores_other": "{{count}} núcleos",
+    "used_of": "{{used}} de {{total}}"
+  },
+  "chart": {
+    "ago": "24 h atrás",
+    "now": "Agora",
+    "reading": "{{value}} às {{time}}",
+    "no_reading": "Sem dados às {{time}}",
+    "empty": "Sem dados nas últimas 24 h",
+    "table": "Ver como tabela",
+    "time": "Horário",
+    "value": "Valor",
+    "scale": "Escala: {{min}} a {{max}}"
+  },
+  "home": {
+    "server": "Servidor {{name}}",
+    "uptime": "Proxmox VE {{version}}, ligado há {{time}}",
+    "offline": "Servidor fora do ar",
+    "resources": "Recursos",
+    "no_metrics": "Sua conta não pode ver o consumo do servidor.",
+    "alerts": "Avisos",
+    "no_alerts": "Tudo certo por aqui.",
+    "running_one": "{{count}} ligada",
+    "running_other": "{{count}} ligadas",
+    "stopped_one": "{{count}} desligada",
+    "stopped_other": "{{count}} desligadas",
+    "name": "Nome",
+    "state": "Estado",
+    "cpu_24h": "CPU (24 h)",
+    "access": "Acesso",
+    "external": "Acesso externo",
+    "no_machines": "Sua conta não tem acesso a nenhuma máquina.",
+    "stale": "O Proxmox não está respondendo. Dados de {{time}}; tentando de novo."
+  },
+  "alert": {
+    "disk_high": "{{name}} quase sem disco",
+    "storage_high": "Storage {{name}} quase cheio",
+    "used": "{{percent}} ocupado",
+    "should_run": "{{name}} está desligada",
+    "should_run_hint": "Deveria ligar junto com o servidor",
+    "migration_one": "{{count}} divergência na migração",
+    "migration_other": "{{count}} divergências na migração",
+    "migration_hint": "Entre o WG Manager e o servidor"
+  },
+  "access": {
+    "lan": "Só na rede local",
+    "routes_one": "{{count}} rota na Cloudflare",
+    "routes_other": "{{count}} rotas na Cloudflare",
+    "ports_one": "Porta {{ports}}",
+    "ports_other": "Portas {{ports}}",
+    "no_ports": "Nenhuma porta publicada",
+    "no_server": "Sem VPS"
+  },
+  "guest": {
+    "running": "Ligada",
+    "stopped": "Desligada",
+    "up_for": "Ligada há {{time}}",
+    "lxc": "Container {{vmid}} no nó {{node}}",
+    "qemu": "VM {{vmid}} no nó {{node}}",
+    "address": "Endereço",
+    "local_address": "Endereço na rede local",
+    "no_ip": "Sem IP",
+    "ip_stopped": "A máquina está desligada",
+    "ip_unknown": "O Proxmox não informou o endereço. Em VMs, é preciso ter o agente QEMU.",
+    "exposure": "Acesso pela internet",
+    "onboot": "Liga junto com o servidor",
+    "config": "Configuração",
+    "storage": "Guardado em",
+    "os": "Sistema",
+    "storages": "Discos do servidor",
+    "storages_hint": "Em destaque, o desta máquina",
+    "this_storage": "usado por esta máquina",
+    "disk_unknown": "O Proxmox não informa",
+    "removed": "Esta máquina não existe mais no Proxmox.",
+    "back": "Voltar para as máquinas"
+  },
+  "action": {
+    "start": "Ligar",
+    "shutdown": "Desligar",
+    "reboot": "Reiniciar",
+    "stop": "Forçar parada",
+    "console": "Abrir console",
+    "confirm": {
+      "shutdown": "Desligar {{name}}?",
+      "reboot": "Reiniciar {{name}}?",
+      "stop": "Forçar a parada de {{name}}?"
+    },
+    "effect": {
+      "shutdown": "Os serviços desta máquina ficarão indisponíveis até ela ser ligada de novo.",
+      "reboot": "Os serviços desta máquina ficarão indisponíveis por alguns instantes.",
+      "stop": "É como tirar da tomada: dados que não foram salvos podem ser perdidos."
+    },
+    "progress": {
+      "start": "Ligando",
+      "shutdown": "Desligando",
+      "reboot": "Reiniciando",
+      "stop": "Forçando a parada"
+    },
+    "done": {
+      "start": "Máquina ligada",
+      "shutdown": "Máquina desligada",
+      "reboot": "Máquina reiniciada",
+      "stop": "Parada forçada concluída"
+    },
+    "failed": {
+      "start": "Não foi possível ligar",
+      "shutdown": "Não foi possível desligar",
+      "reboot": "Não foi possível reiniciar",
+      "stop": "Não foi possível forçar a parada"
+    }
+  },
+  "console": {
+    "title": "Console de {{name}}",
+    "connecting": "Conectando",
+    "connected": "Conectado",
+    "lost": "Conexão encerrada",
+    "reconnect": "Reconectar",
+    "back": "Voltar para a máquina",
+    "cad": "Enviar Ctrl+Alt+Del"
+  },
+  "migration": {
+    "title": "Simulação da migração",
+    "intro": "O que será importado do WG Manager. Nada é alterado nesta etapa.",
+    "run": "Simular de novo",
+    "type": "Tipo",
+    "total": "Encontrados",
+    "ready": "Sem pendências",
+    "issues": "Divergências",
+    "no_issues": "Nenhuma divergência encontrada.",
+    "entity": {
+      "vps": "Servidores VPS",
+      "rules": "Encaminhamentos",
+      "guests": "Containers cadastrados",
+      "tunnels": "Túneis da Cloudflare",
+      "routes": "Rotas da Cloudflare",
+      "credentials": "Credenciais",
+      "sites": "Sites"
+    },
+    "issue": {
+      "disabled_but_active_on_host": {
+        "title": "Desativadas no painel, ainda ativas no servidor",
+        "item": "Porta {{port}}/{{protocol}}"
+      },
+      "host_rule_without_record": {
+        "title": "Regras no servidor sem registro no painel",
+        "item": "Porta {{port}}/{{protocol}} para {{target}}"
+      },
+      "unknown_target": {
+        "title": "Destino que não pertence a nenhuma máquina conhecida",
+        "item": "Porta {{port}} para {{target}}"
+      },
+      "tunnel_without_guest": {
+        "title": "Túneis sem container",
+        "item": "{{name}}"
+      },
+      "guest_missing": {
+        "title": "Containers que não existem mais no Proxmox",
+        "item": "{{name}} ({{vmid}})"
+      },
+      "missing_secret": {
+        "title": "Chave ou token ausente",
+        "item": "{{name}} ({{type}})"
+      }
+    }
+  },
+  "unit": {
+    "day_one": "{{count}} dia",
+    "day_other": "{{count}} dias",
+    "hour_one": "{{count}} hora",
+    "hour_other": "{{count}} horas",
+    "minute_one": "{{count}} minuto",
+    "minute_other": "{{count}} minutos"
+  },
+  "errors": {
+    "auth": {
+      "invalid": "Usuário ou senha incorretos.",
+      "totp_invalid": "Código incorreto ou vencido.",
+      "rate_limited": "Muitas tentativas. Aguarde 10 minutos e tente de novo.",
+      "expired": "Sua sessão terminou. Entre de novo."
+    },
+    "csrf": {
+      "invalid": "O painel não reconheceu este pedido. Recarregue a página."
+    },
+    "pve": {
+      "unreachable": "O Proxmox não está respondendo.",
+      "forbidden": "Sua conta do Proxmox não tem permissão para isso.",
+      "certificate": "Não foi possível confirmar a identidade do Proxmox. Verifique o serviço proxhaven-helper.",
+      "error": "O Proxmox recusou a operação."
+    },
+    "guest": {
+      "not_found": "Esta máquina não existe mais no Proxmox."
+    },
+    "task": {
+      "busy": "Já há uma ação em andamento nesta máquina."
+    },
+    "migration": {
+      "not_installed": "O WG Manager não está instalado neste servidor. Não há nada para migrar.",
+      "unsupported": "O banco do WG Manager é de uma versão que o ProxHaven não reconhece."
+    },
+    "request": {
+      "invalid": "Pedido inválido."
+    },
+    "not_found": "Não encontrado.",
+    "internal": "Algo falhou no ProxHaven. Veja o log do serviço.",
+    "network": "Sem conexão com o ProxHaven."
+  }
+}

@@ -1,0 +1,113 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, expect, test, vi } from 'vitest';
+import { App } from './App';
+import { FakeEvents, ME, mockApi } from './test/server';
+
+const REALMS = [
+  { id: 'pve', comment: 'Proxmox VE', default: false },
+  { id: 'pam', comment: 'Linux PAM', default: true },
+];
+const expired = { status: 401, body: { code: 'auth.expired' } };
+
+beforeEach(() => {
+  vi.stubGlobal('EventSource', FakeEvents);
+  history.replaceState(null, '', '/');
+});
+
+async function fillLogin() {
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Usuário'), 'admin');
+  await user.type(screen.getByLabelText('Senha'), 'segredo');
+  await user.click(screen.getByRole('button', { name: 'Entrar' }));
+  return user;
+}
+
+test('expired_session_returns_to_page', async () => {
+  let valid = true;
+  const calls = mockApi({
+    'GET /api/auth/me': () => (valid ? { body: ME } : expired),
+    'GET /api/auth/realms': () => ({ body: REALMS }),
+    'POST /api/auth/login': () => {
+      valid = true;
+      return { body: { totp: false } };
+    },
+    'GET /api/migration': () => (valid ? { body: { counts: {}, issues: [] } } : expired),
+  });
+  history.replaceState(null, '', '/migration');
+  render(<App />);
+  await screen.findByRole('heading', { name: 'Simulação da migração' });
+
+  valid = false;
+  FakeEvents.last.emit('expired', {});
+  expect(await screen.findByText(/Sua sessão terminou/)).toBeTruthy();
+  expect(FakeEvents.last.readyState).toBe(2);
+
+  await fillLogin();
+  await screen.findByRole('heading', { name: 'Simulação da migração' });
+  expect(location.pathname).toBe('/migration');
+  expect(calls.find((c) => c.key === 'POST /api/auth/login')?.body).toEqual({
+    username: 'admin',
+    realm: 'pam',
+    password: 'segredo',
+  });
+});
+
+test('login_asks_totp_only_when_needed', async () => {
+  let entered = false;
+  mockApi({
+    'GET /api/auth/me': () => (entered ? { body: ME } : expired),
+    'GET /api/auth/realms': () => ({ body: REALMS }),
+    'POST /api/auth/login': () => ({ body: { totp: true } }),
+    'POST /api/auth/totp': (body) => {
+      entered = (body as { code: string }).code === '123456';
+      return entered ? { body: { totp: false } } : { status: 401, body: { code: 'auth.totp_invalid' } };
+    },
+  });
+  render(<App />);
+  await screen.findByLabelText('Usuário');
+  expect(screen.queryByLabelText('Código')).toBeNull();
+  const user = await fillLogin();
+  const code = await screen.findByLabelText('Código');
+  await user.type(code, '000000');
+  await user.click(screen.getByRole('button', { name: 'Confirmar' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('Código incorreto');
+  await user.clear(code);
+  await user.type(code, '123456');
+  await user.click(screen.getByRole('button', { name: 'Confirmar' }));
+  await screen.findByRole('navigation', { name: 'Menu principal' });
+});
+
+test('wrong password is explained', async () => {
+  mockApi({
+    'GET /api/auth/me': () => expired,
+    'GET /api/auth/realms': () => ({ body: REALMS }),
+    'POST /api/auth/login': () => ({ status: 401, body: { code: 'auth.invalid' } }),
+  });
+  render(<App />);
+  await screen.findByLabelText('Usuário');
+  expect(screen.queryByText(/Sua sessão terminou/)).toBeNull();
+  await fillLogin();
+  expect((await screen.findByRole('alert')).textContent).toBe('Usuário ou senha incorretos.');
+});
+
+test('saved language wins and changing it is saved', async () => {
+  const calls = mockApi({
+    'GET /api/auth/me': () => ({ body: { ...ME, language: 'es' } }),
+    'PUT /api/prefs': () => ({ status: 204 }),
+  });
+  render(<App />);
+  await screen.findByRole('navigation', { name: 'Menú principal' });
+  await userEvent.click(screen.getByRole('button', { name: 'English' }));
+  await screen.findByRole('navigation', { name: 'Main menu' });
+  const saved = calls.find((c) => c.key === 'PUT /api/prefs');
+  expect(saved?.body).toEqual({ language: 'en' });
+  expect(saved?.headers.get('x-csrf-token')).toBe('token');
+});
+
+test('migration is hidden from limited accounts', async () => {
+  mockApi({ 'GET /api/auth/me': () => ({ body: { ...ME, capabilities: { admin: false } } }) });
+  render(<App />);
+  await screen.findByRole('link', { name: 'Painel' });
+  await waitFor(() => expect(screen.queryByRole('link', { name: 'Migração' })).toBeNull());
+});
