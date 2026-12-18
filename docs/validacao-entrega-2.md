@@ -18,8 +18,8 @@ segurança, armada durante a troca e cancelada pela confirmação 5 segundos dep
 | Regras gravadas para o próximo boot | Passou | `rules.v4` com as regras e os ganchos do ProxHaven, sem cadeias do firewall do Proxmox |
 | Firewall do Proxmox | Sem conflito | Desativado neste servidor |
 | Túneis WireGuard | Passou | Handshakes com menos de 2 minutos |
-| Portas públicas de fora | Passou onde há serviço | Conexão TCP a partir de outra rede |
-| Tráfego pelas regras novas | Passou | Contadores das regras `pxh:` subindo |
+| Portas TCP pelo endereço público da VPS 1 | 5 de 9 responderam | Conexão a partir de um computador; as outras 4 estão explicadas abaixo |
+| Tráfego pelas regras novas | Passou no servidor e na VPS 1 | Contadores das regras `pxh:` acima de zero. A VPS 2 não tem portas cadastradas |
 
 As portas que não responderam por TCP não são problema do ProxHaven:
 
@@ -29,6 +29,8 @@ As portas que não responderam por TCP não são problema do ProxHaven:
 
 ## Ainda não testado em um servidor real
 
+- Portas UDP de fora, usadas pelos jogos.
+- Tráfego pela VPS 2.
 - Desfazer a troca dentro do prazo.
 - A tela inicial com o acesso externo vindo do ProxHaven (depende do login no painel).
 - Criar, alterar e remover portas pelo painel.
