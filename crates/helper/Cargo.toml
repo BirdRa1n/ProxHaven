@@ -15,6 +15,7 @@ workspace = true
 aws-lc-rs.workspace = true
 base64.workspace = true
 cloudflare.workspace = true
+futures-util.workspace = true
 ipnet.workspace = true
 legacy.workspace = true
 network.workspace = true

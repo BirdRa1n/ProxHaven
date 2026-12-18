@@ -13,7 +13,7 @@ use zeroize::Zeroizing;
 
 use super::ports::subnet;
 use super::{APPLY_LIMIT, Net, Outcome, READ_LIMIT, Refusal, now};
-use crate::run::{RunError, Runner, Script, State};
+use crate::run::{RunError, Runner, Script, State, fingerprint};
 use crate::store::{Forward, Peer, SecretOf, Stored, Vps, VpsSeen};
 
 const WG_PORT: u16 = 51820;
@@ -115,10 +115,19 @@ impl Net {
 
     pub(super) async fn trust_host_key(&self, expected: u64, id: i64, key: String) -> Outcome<()> {
         let mut vps = self.get_vps(id)?;
-        if vps.seen.host_key.as_deref() != Some(key.as_str()) {
+        // O usuário confirma a impressão que viu; o que se guarda é a identidade inteira.
+        let Some(seen) = vps.seen.host_key.clone().filter(|seen| fingerprint(seen).as_ref() == Some(&key)) else {
             return Err(Refusal::new(NetErrorCode::ConfirmationMismatch));
+        };
+        let changed = vps.config.host_key.replace(seen).is_some();
+        // Uma VPS reinstalada perdeu o túnel: o cadastro antigo não vale para ela.
+        if changed && let Some(known) = &vps.config.wg_key {
+            let state = Self::read_state(self.vps_runner(&vps)?.as_ref()).await?;
+            let interfaces = state.wireguard.as_deref().map(parse_dump).unwrap_or_default();
+            if !interfaces.iter().any(|i| i.key == *known) {
+                return Err(Refusal::with(NetErrorCode::Failed, "vps_reinstalled"));
+            }
         }
-        vps.config.host_key = Some(key);
         self.detect(expected, vps).await
     }
 

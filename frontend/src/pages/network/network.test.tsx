@@ -164,10 +164,32 @@ test('an address used by another machine is explained', async () => {
 const detail = (over: Parameters<typeof vps>[0], change?: Parameters<typeof networkRoutes>[1]) =>
   openApp('/network/vps/1', { routes: networkRoutes(network({ vps: [vps(over)] }), change) });
 
-test('a changed identity explains the risk and cannot be ignored', async () => {
-  await detail({ state: 'host_key_changed', seen_host_key: 'SHA256:outra' });
-  expect((await screen.findByText(/outra máquina pode estar se passando por ela/i))).toBeTruthy();
-  for (const name of [/ignorar/i, /confiar/i, /confirmar/i]) expect(screen.queryByRole('button', { name })).toBeNull();
+test('a changed identity explains the risk and is accepted only after a second look', async () => {
+  const calls = await detail({ state: 'host_key_changed', seen_host_key: 'SHA256:outra' });
+  expect(await screen.findByText(/outra máquina pode estar se passando por ela/i)).toBeTruthy();
+  expect(screen.getByText(/^ssh-keygen/)).toBeTruthy();
+  await click('Aceitar a identidade nova');
+  expect((await screen.findByRole('alertdialog')).textContent).toMatch(/SHA256:outra/);
+  expect(opsOf(calls)).toEqual([]);
+  await userEvent.click(anyDialog().getByRole('button', { name: 'Aceitar a identidade nova' }));
+  await waitFor(() => expect(opsOf(calls)[0]?.op).toEqual({ op: 'trust_host_key', id: 1, key: 'SHA256:outra' }));
+});
+
+test('a changed identity that was not read yet cannot be accepted', async () => {
+  await detail({ state: 'host_key_changed', seen_host_key: null });
+  expect(await screen.findByText(/outra máquina pode estar se passando por ela/i)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /aceitar/i })).toBeNull();
+});
+
+test.each([
+  ['network.failed', 'command', /journalctl -u proxhaven-helper/],
+  ['network.cloudflare_denied', 'dns_left', /registro DNS continua/],
+  ['network.cloudflare_unreachable', 'dns_left', /registro DNS continua/],
+])('%s with %s says what to do', async (code, why, text) => {
+  await ports(network(), () => ({ status: 502, body: { code, detail: why } }));
+  await click('Remover a porta 8080');
+  await userEvent.click(anyDialog().getByRole('button', { name: 'Remover' }));
+  expect((await anyDialog().findByRole('alert')).textContent).toMatch(text);
 });
 
 test('first identity must be confirmed', async () => {

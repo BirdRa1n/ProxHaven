@@ -239,7 +239,7 @@ async fn a_failure_on_the_server_undoes_the_vps() {
     lab.machines.host.with(|f| f.refuse_apply = true);
     let target = Target::Address { ip: "192.168.1.141".parse().unwrap() };
     let refusal = lab.save(input(&lab, 7777, Protocol::Both, target)).await.unwrap_err();
-    assert_eq!(refusal, Refusal::with(NetErrorCode::Failed, "recusado"));
+    assert_eq!(refusal, Refusal::with(NetErrorCode::Failed, "command"), "o texto do comando fica só no registro");
     assert!(!lab.vps.rules().contains("7777"), "{}", lab.vps.rules());
     assert_ne!(lab.vps.rules(), before, "as cadeias ficam ligadas, vazias");
     assert!(lab.net.view().unwrap().forwards.is_empty());

@@ -9,6 +9,7 @@ use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use futures_util::StreamExt;
 use network::{Owner, Path, Protocol, Snapshot, VpsNet, hooks_input, host_chains, restore_input, vps_chains};
 use protocol::network::{
     Choice, FindingKind, NetErrorCode, Place, PlaceState, PortCheck, Reach, RollbackReason, Stage, Target,
@@ -20,6 +21,8 @@ use super::{APPLY_LIMIT, Net, Outcome, READ_LIMIT, Refusal, now};
 use crate::run::{LegacyAction, Runner, Script, backup_files, disarmed};
 use crate::store::{Forward, Stored, Takeover, Vps};
 
+/// Portas testadas ao mesmo tempo.
+const CHECKS_AT_ONCE: usize = 32;
 /// Tempo para confirmar uma máquina antes da volta automática.
 pub const TRY_SECONDS: u32 = 120;
 /// Depois do prazo, quanto esperar antes de dar a máquina como devolvida sem perguntar a ela.
@@ -73,7 +76,7 @@ impl Net {
     /// Testa pela internet as portas TCP ligadas que passam pela máquina.
     async fn checks(&self, place: Place) -> Outcome<Vec<(i64, Reach)>> {
         let (all_vps, forwards) = self.store.read(|v| Ok((v.list::<Vps>()?, v.list::<Forward>()?)))?;
-        let mut out = Vec::new();
+        let (mut ids, mut probes) = (Vec::new(), Vec::new());
         for f in forwards.iter().filter(|f| f.config.enabled && f.config.protocol != Protocol::Udp) {
             let wanted = match place {
                 Place::Vps { id } => f.config.vps == id,
@@ -81,10 +84,13 @@ impl Net {
             };
             let Some(vps) = all_vps.iter().find(|v| v.id == f.config.vps) else { continue };
             if wanted {
-                out.push((f.id, self.machines.reach(&vps.config.host, f.config.port).await));
+                ids.push(f.id);
+                probes.push(self.machines.reach(&vps.config.host, f.config.port));
             }
         }
-        Ok(out)
+        // Juntas, para que destinos lentos não gastem o prazo da volta automática.
+        let answers: Vec<Reach> = futures_util::stream::iter(probes).buffered(CHECKS_AT_ONCE).collect().await;
+        Ok(ids.into_iter().zip(answers).collect())
     }
 
     pub(super) async fn back_up(&self, expected: u64) -> Outcome<()> {

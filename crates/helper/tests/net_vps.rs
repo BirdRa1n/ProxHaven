@@ -9,7 +9,7 @@ use network::PortNumber;
 use protocol::network::{NetErrorCode, NetOp, NetReply, NetworkRequest, NetworkView, PeerRole, SecretText, VpsState};
 use tempfile::TempDir;
 
-const IDENTITY: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFICTICIA";
+const IDENTITY: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFICTICIAAAA";
 const KEY: &str = "-----BEGIN OPENSSH PRIVATE KEY-----\nficticia\n-----END OPENSSH PRIVATE KEY-----\n";
 
 struct Lab {
@@ -62,10 +62,15 @@ impl Lab {
 
     async fn ready(&self) -> NetworkView {
         self.run(add()).await.unwrap();
-        self.run(NetOp::TrustHostKey { id: 1, key: IDENTITY.into() }).await.unwrap();
+        self.run(NetOp::TrustHostKey { id: 1, key: shown(IDENTITY) }).await.unwrap();
         self.run(NetOp::InstallWireguard { id: 1 }).await.unwrap();
         self.run(NetOp::ConnectHost { id: 1 }).await.unwrap()
     }
+}
+
+/// Como o `ssh-keygen -lf` mostra, para comparar com o que aparece no console do provedor.
+fn shown(key: &str) -> String {
+    helper::run::fingerprint(key).unwrap()
 }
 
 fn add() -> NetOp {
@@ -83,13 +88,13 @@ async fn nothing_runs_on_a_new_vps_before_its_identity_is_confirmed() {
     let lab = lab();
     let view = lab.run(add()).await.unwrap();
     let vps = &view.vps[0];
-    assert_eq!((vps.state, vps.seen_host_key.as_deref()), (VpsState::Untrusted, Some(IDENTITY)));
+    assert_eq!((vps.state, vps.seen_host_key.as_deref()), (VpsState::Untrusted, Some(shown(IDENTITY).as_str())));
     assert_eq!(lab.vps.with(|f| f.calls.len()), 0);
     let wrong = lab.run(NetOp::TrustHostKey { id: 1, key: "ssh-ed25519 OUTRA".into() }).await;
     assert_eq!(wrong.unwrap_err().code, NetErrorCode::ConfirmationMismatch);
     assert_eq!(lab.run(NetOp::DetectVps { id: 1 }).await.unwrap_err().code, NetErrorCode::HostKeyUnknown);
 
-    let view = lab.run(NetOp::TrustHostKey { id: 1, key: IDENTITY.into() }).await.unwrap();
+    let view = lab.run(NetOp::TrustHostKey { id: 1, key: shown(IDENTITY) }).await.unwrap();
     let vps = &view.vps[0];
     assert_eq!((vps.state, vps.public.as_ref().map(|i| i.as_str())), (VpsState::NoWireguard, Some("ens3")));
 
@@ -104,7 +109,7 @@ async fn nothing_runs_on_a_new_vps_before_its_identity_is_confirmed() {
 async fn installing_and_connecting_builds_the_tunnel_on_both_sides() {
     let lab = lab();
     lab.run(add()).await.unwrap();
-    lab.run(NetOp::TrustHostKey { id: 1, key: IDENTITY.into() }).await.unwrap();
+    lab.run(NetOp::TrustHostKey { id: 1, key: shown(IDENTITY) }).await.unwrap();
     let view = lab.run(NetOp::InstallWireguard { id: 1 }).await.unwrap();
     assert_eq!((view.vps[0].state, view.vps[0].address.as_deref()), (VpsState::NotConnected, Some("10.10.0.1/24")));
     let vps_conf = lab.conf(&lab.vps, "wg0");
@@ -202,4 +207,41 @@ async fn a_changed_identity_stops_all_access() {
     lab.net.refresh_now().await;
     assert_eq!(lab.net.view().unwrap().vps[0].state, VpsState::HostKeyChanged);
     assert_eq!(lab.run(NetOp::DetectVps { id: 1 }).await.unwrap_err().code, NetErrorCode::HostKeyChanged);
+}
+
+const NEW_IDENTITY: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINOVANOVAAAA";
+
+#[tokio::test]
+async fn a_changed_identity_can_be_accepted_on_purpose() {
+    let lab = lab();
+    lab.ready().await;
+    lab.vps.with(|f| f.identity = Some(NEW_IDENTITY.into()));
+    let calls = lab.vps.with(|f| f.calls.len());
+    lab.net.refresh_now().await;
+    let vps = lab.net.view().unwrap().vps.remove(0);
+    assert_eq!((vps.state, vps.seen_host_key), (VpsState::HostKeyChanged, Some(shown(NEW_IDENTITY))));
+    assert_eq!(lab.vps.with(|f| f.calls.len()), calls, "nada roda na máquina de identidade nova");
+
+    let old = lab.run(NetOp::TrustHostKey { id: 1, key: shown(IDENTITY) }).await;
+    assert_eq!(old.unwrap_err().code, NetErrorCode::ConfirmationMismatch);
+    let view = lab.run(NetOp::TrustHostKey { id: 1, key: shown(NEW_IDENTITY) }).await.unwrap();
+    assert_eq!((view.vps[0].state, view.vps[0].seen_host_key.as_deref()), (VpsState::Ready, None));
+    lab.net.refresh_now().await;
+    assert_eq!(lab.net.view().unwrap().vps[0].state, VpsState::Ready);
+}
+
+#[tokio::test]
+async fn a_reinstalled_vps_is_not_accepted_as_the_same_one() {
+    let lab = lab();
+    let before = lab.ready().await;
+    lab.vps.with(|f| {
+        f.identity = Some(NEW_IDENTITY.into());
+        f.confs.clear();
+    });
+    lab.net.refresh_now().await;
+    let refused = lab.run(NetOp::TrustHostKey { id: 1, key: shown(NEW_IDENTITY) }).await.unwrap_err();
+    assert_eq!(refused, Refusal::with(NetErrorCode::Failed, "vps_reinstalled"));
+    let after = lab.net.view().unwrap();
+    assert_eq!((after.vps[0].state, after.revision), (VpsState::HostKeyChanged, before.revision));
+    assert_eq!(after.vps[0].address, before.vps[0].address, "o cadastro continua igual");
 }

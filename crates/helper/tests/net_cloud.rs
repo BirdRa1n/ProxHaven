@@ -13,7 +13,7 @@ use protocol::network::{
 };
 use tempfile::TempDir;
 
-const IDENTITY: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFICTICIA";
+const IDENTITY: &str = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFICTICIAAAA";
 
 struct Lab {
     dir: TempDir,
@@ -229,7 +229,7 @@ async fn a_guest_gets_its_own_tunnel_to_the_vps() {
         key: SecretText("-----BEGIN OPENSSH PRIVATE KEY-----\nficticia\n".into()),
     };
     lab.run(add).await.unwrap();
-    lab.run(NetOp::TrustHostKey { id: 1, key: IDENTITY.into() }).await.unwrap();
+    lab.run(NetOp::TrustHostKey { id: 1, key: helper::run::fingerprint(IDENTITY).unwrap() }).await.unwrap();
     lab.run(NetOp::InstallWireguard { id: 1 }).await.unwrap();
     let view = lab.run(NetOp::ConnectHost { id: 1 }).await.unwrap();
     let vps_key = lab.net.store().read(|v| v.get::<helper::store::Vps>(1)).unwrap().unwrap().config.wg_key.unwrap();
@@ -276,4 +276,22 @@ async fn a_route_whose_dns_did_not_change_says_so_and_can_be_retried() {
     assert_eq!(lab.cf.state().dns("app.example.com"), [format!("CNAME {TUNNEL}.cfargotunnel.com")]);
     let routes = &view.tunnels.iter().find(|t| t.id == Some(1)).unwrap().routes;
     assert_eq!(routes.iter().filter(|r| r.host == "app.example.com").count(), 1, "sem repetir");
+}
+
+#[tokio::test]
+async fn removing_a_route_says_when_the_dns_record_stayed_behind() {
+    let lab = lab().await;
+    lab.account().await;
+    lab.run(NetOp::AdoptTunnel { account: 1, tunnel: TUNNEL.into(), place: TunnelPlace::Host }).await.unwrap();
+    lab.run(route("app.example.com", false)).await.unwrap();
+    let remove = || NetOp::RemoveRoute { tunnel: 1, host: "app.example.com".to_owned().try_into().unwrap() };
+    lab.cf.state().dns_access = cf_mock::Access::None;
+    let refused = lab.run(remove()).await.unwrap_err();
+    assert_eq!(refused, Refusal::with(NetErrorCode::CloudflareDenied, "dns_left"));
+    assert!(!lab.cf.state().tunnel(TUNNEL).config.to_string().contains("app.example.com"), "o túnel já mudou");
+    assert!(!lab.cf.state().dns("app.example.com").is_empty());
+
+    lab.cf.state().dns_access = cf_mock::Access::Write;
+    lab.run(remove()).await.unwrap();
+    assert!(lab.cf.state().dns("app.example.com").is_empty(), "repetir apaga o que faltou");
 }

@@ -47,6 +47,9 @@ impl Net {
             Ok(state) => state,
             Err(code) => {
                 seen.state = code;
+                if code == VpsState::HostKeyChanged {
+                    seen.host_key = self.presented_identity(vps).await;
+                }
                 for f in &own {
                     let mark = ForwardSeen { on_vps: Seen::NoAnswer, ..f.seen.clone() };
                     let _ = self.store.saw::<Forward>(f.id, &mark);
@@ -95,6 +98,16 @@ impl Net {
             }
         }
         let _ = self.store.saw::<Vps>(vps.id, &seen);
+    }
+
+    /// Identidade que a máquina apresenta agora. Só lê: não envia a chave nem roda nada.
+    async fn presented_identity(&self, vps: &Stored<Vps>) -> Option<String> {
+        let mut stranger = vps.clone();
+        stranger.config.host_key = None;
+        match self.vps_runner(&stranger).ok()?.run(&Script::ReadState, READ_LIMIT).await {
+            Err(RunError::HostKeyUnknown { key }) => Some(key),
+            _ => None,
+        }
     }
 
     async fn refresh_host(&self, all_vps: &[Stored<Vps>], forwards: &[Stored<Forward>]) {

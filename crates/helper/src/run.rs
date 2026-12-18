@@ -199,6 +199,24 @@ const READ_WIREGUARD: &str = r#"
 cat "$wgdir/$iface.conf"
 "#;
 
+/// Guarda só as 5 cópias mais novas: elas têm chaves privadas. O nome termina na data, então a ordem
+/// dos nomes é a das datas, e só nomes nesse formato são apagados.
+macro_rules! PRUNE_FN {
+    () => {
+        r#"
+prune() { # início do nome das cópias
+  local d='[0-9][0-9][0-9][0-9][0-9][0-9][0-9]' files=() file i
+  for file in "$1"$d$d; do
+    if [ -f "$file" ]; then files+=("$file"); fi
+  done
+  for ((i = 0; i < ${#files[@]} - 5; i++)); do
+    rm -f -- "${files[i]}" || true
+  done
+}
+"#
+    };
+}
+
 /// Escreve ao lado e troca de uma vez; `syncconf` aplica sem derrubar as conexões.
 macro_rules! WRITE_CONF_FN {
     () => {
@@ -210,6 +228,7 @@ chmod 700 "$wgdir"
 if [ -e "$conf" ]; then cp -p "$conf" "$conf.pxh-$(date +%Y%m%d%H%M%S)"; fi
 printf '%s' "$text" > "$conf.pxh-new"
 mv -f "$conf.pxh-new" "$conf"
+prune "$conf.pxh-"
 }
 "#
     };
@@ -219,6 +238,7 @@ const WRITE_WIREGUARD: &str = concat!(
     r#"
 [ -e "$wgdir/$iface.conf" ]
 "#,
+    PRUNE_FN!(),
     WRITE_CONF_FN!(),
     r#"
 write_conf
@@ -229,6 +249,7 @@ fi
 );
 
 const INSTALL_WIREGUARD: &str = concat!(
+    PRUNE_FN!(),
     WRITE_CONF_FN!(),
     r#"
 if ! command -v wg-quick >/dev/null; then
@@ -249,12 +270,16 @@ fi
 "#
 );
 
-const REMOVE_WIREGUARD: &str = r#"
+const REMOVE_WIREGUARD: &str = concat!(
+    PRUNE_FN!(),
+    r#"
 conf="$wgdir/$iface.conf"
 systemctl disable --now "wg-quick@$iface.service" 2>/dev/null || true
 if ip link show "$iface" >/dev/null 2>&1; then wg-quick down "$iface"; fi
 if [ -e "$conf" ]; then mv -f "$conf" "$conf.pxh-removed-$(date +%Y%m%d%H%M%S)"; fi
-"#;
+prune "$conf.pxh-removed-"
+"#
+);
 
 const KICK: &str = r#"
 printf 'x' > "/dev/udp/$ip/9" || true

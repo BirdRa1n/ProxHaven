@@ -20,8 +20,6 @@ pub const MAX_REQUEST: usize = 64 * 1024;
 pub const MAX_RESPONSE: usize = 8 * 1024 * 1024;
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(30);
-/// Para operações que instalam ou mudam várias máquinas.
-const SLOW_CALL_TIMEOUT: Duration = Duration::from_secs(180);
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", deny_unknown_fields)]
@@ -119,7 +117,7 @@ impl HelperClient {
 
     pub async fn call(&self, request: Request) -> io::Result<Response> {
         let limit = match &request {
-            Request::Network { request, .. } if request.op.is_slow() => SLOW_CALL_TIMEOUT,
+            Request::Network { request, .. } => request.op.time_limit(),
             _ => CALL_TIMEOUT,
         };
         let call = async {

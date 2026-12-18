@@ -259,6 +259,8 @@ pub struct FakeMachines {
     pub reach: Arc<Mutex<Option<Reach>>>,
     /// As portas deixam de responder quando a VPS passa às cadeias do ProxHaven.
     pub break_on_swap: Arc<Mutex<bool>>,
+    /// Testes de porta em andamento, e o máximo ao mesmo tempo.
+    pub reaching: Arc<Mutex<(usize, usize)>>,
 }
 
 impl FakeMachines {
@@ -282,7 +284,16 @@ impl Machines for FakeMachines {
         let swapped = self.vps.lock().unwrap().values().any(|m| m.rules().contains("-A PREROUTING -j PXH-PRE"));
         let broken = *self.break_on_swap.lock().unwrap() && swapped;
         let reach = if broken { Reach::Closed } else { self.reach.lock().unwrap().unwrap_or(Reach::Open) };
-        Box::pin(async move { reach })
+        Box::pin(async move {
+            {
+                let mut count = self.reaching.lock().unwrap();
+                count.0 += 1;
+                count.1 = count.1.max(count.0);
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+            self.reaching.lock().unwrap().0 -= 1;
+            reach
+        })
     }
 
     fn guest_conf(&self, vmid: u32) -> Option<String> {

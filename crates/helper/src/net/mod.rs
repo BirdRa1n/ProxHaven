@@ -68,7 +68,11 @@ impl From<RunError> for Refusal {
             RunError::HostKeyChanged => Self::new(NetErrorCode::HostKeyChanged),
             RunError::HostKeyUnknown { .. } => Self::new(NetErrorCode::HostKeyUnknown),
             RunError::Denied => Self::new(NetErrorCode::Denied),
-            RunError::Failed(output) => Self::with(NetErrorCode::Failed, last_line(&output)),
+            // O texto do comando pode mostrar caminhos e nomes da máquina: fica só no registro.
+            RunError::Failed(output) => {
+                tracing::error!(code = output.code, line = ?last_line(&output), "um comando falhou na máquina");
+                Self::with(NetErrorCode::Failed, "command")
+            }
         }
     }
 }

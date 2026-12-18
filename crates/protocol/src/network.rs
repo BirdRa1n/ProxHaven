@@ -153,9 +153,10 @@ impl NetOp {
         matches!(self, Self::Show | Self::ShowTask { .. })
     }
 
-    /// Pode passar dos 30 s de uma operação comum.
-    pub fn is_slow(&self) -> bool {
-        !self.is_read()
+    /// Quanto o painel espera a resposta. Uma alteração soma os prazos de vários comandos em mais de
+    /// uma máquina, e ainda pode esperar a anterior terminar.
+    pub fn time_limit(&self) -> std::time::Duration {
+        std::time::Duration::from_secs(if self.is_read() { 30 } else { 900 })
     }
 }
 
@@ -265,7 +266,7 @@ pub struct VpsView {
     pub port: PortNumber,
     pub user: User,
     pub state: VpsState,
-    /// Impressão da identidade SSH apresentada e ainda não confirmada.
+    /// Impressão da identidade SSH apresentada e ainda não confirmada, como o `ssh-keygen -l` mostra.
     pub seen_host_key: Option<String>,
     pub address: Option<String>,
     /// Endereço do servidor Proxmox neste túnel.

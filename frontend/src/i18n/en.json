@@ -258,11 +258,25 @@
     "reason": {
       "network": {
         "cloudflare_denied": {
-          "tunnels": "The token has no access to tunnels. On the Cloudflare site, edit the token and add the permission Account > Cloudflare Tunnel > Edit."
+          "tunnels": "The token has no access to tunnels. On the Cloudflare site, edit the token and add the permission Account > Cloudflare Tunnel > Edit.",
+          "dns": "The address was saved in the tunnel, but the DNS record did not change. Save again to retry only what is missing.",
+          "dns_left": "The address is out of the tunnel, but its DNS record is still on Cloudflare. Remove it again to retry only what is missing, or delete the record on the Cloudflare website."
         },
         "tunnel_in_use": {
           "running": "cloudflared is still running on a machine with this tunnel. Remove cloudflared from that machine first.",
           "routes": "The tunnel still has addresses. Remove the addresses before the tunnel."
+        },
+        "cloudflare_unreachable": {
+          "dns": "The address was saved in the tunnel, but the DNS record did not change. Save again to retry only what is missing.",
+          "dns_left": "The address is out of the tunnel, but its DNS record is still on Cloudflare. Remove it again to retry only what is missing, or delete the record on the Cloudflare website."
+        },
+        "cloudflare_failed": {
+          "dns": "The address was saved in the tunnel, but the DNS record did not change. Save again to retry only what is missing.",
+          "dns_left": "The address is out of the tunnel, but its DNS record is still on Cloudflare. Remove it again to retry only what is missing, or delete the record on the Cloudflare website."
+        },
+        "failed": {
+          "command": "A command failed on the machine. To see why, run this on the server: journalctl -u proxhaven-helper",
+          "vps_reinstalled": "This VPS no longer has the tunnel the panel knows, as happens after a reinstall. Remove it from the panel and add it again."
         }
       }
     }
@@ -394,11 +408,14 @@
         "not_connected": "WireGuard is on the VPS, but the Proxmox server is not in the tunnel yet. Until then, only machines with their own WireGuard can receive ports.",
         "ready": "The tunnel is ready for ports.",
         "no_answer": "The VPS did not answer. On your provider's website, check that it is on and that port {{port}} (SSH) is allowed. Until then, nothing can be changed on it.",
-        "host_key_changed": "The VPS's identity is no longer the one you confirmed. Another machine may be pretending to be it, so ProxHaven stopped accessing it. If you reinstalled the VPS, this is expected: remove it from the panel and add it again. If you did not, talk to the provider before going on.",
+        "host_key_changed": "The VPS's identity is no longer the one you confirmed. Another machine may be pretending to be it, so ProxHaven stopped accessing it. If you reinstalled the VPS, remove it from the panel and add it again. If only its SSH identity was replaced, run the command below in the console on your provider's website and accept only if the code is the same. If you do not know why it changed, talk to the provider before going on.",
         "denied": "The VPS refused the user or the key. Check that the matching public key is in the ~/.ssh/authorized_keys file of user {{user}} and that this user has root powers. To use another key, remove the VPS and add it again."
       },
       "identity": "Identity shown",
       "trust": "It is my VPS, confirm",
+      "accept": "Accept the new identity",
+      "accept_title": "Accept the new identity of {{name}}?",
+      "accept_text": "Accept only if the code below is the same one the command showed in the provider's console. If another machine has taken the VPS's place, it will start receiving ProxHaven's commands.",
       "install": "Install WireGuard",
       "connect": "Connect to the server",
       "detect": "Check now",

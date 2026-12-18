@@ -676,6 +676,7 @@ dependencies = [
  "base64 0.22.1",
  "cf-mock",
  "cloudflare",
+ "futures-util",
  "ipnet",
  "legacy",
  "network",

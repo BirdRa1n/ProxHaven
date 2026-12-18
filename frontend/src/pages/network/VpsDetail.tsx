@@ -101,6 +101,7 @@ function Detail({ net, vps }: { net: LoadedNetwork; vps: VpsView }) {
 function Connection({ net, vps }: { net: LoadedNetwork; vps: VpsView }) {
   const t = useT();
   const { id, state, seen_host_key: seen } = vps;
+  const [accepting, setAccepting] = useState<string | null>(null);
   const help = state === 'untrusted' && !seen ? 'untrusted_unseen' : state;
   const facts: [string, string | null][] = [
     ['net.server.ssh', `${vps.user}@${vps.host}:${vps.port}`],
@@ -112,7 +113,7 @@ function Connection({ net, vps }: { net: LoadedNetwork; vps: VpsView }) {
     <Card title={t('net.server.connection')} className="narrow">
       <div className="stack">
         <p>{t(`net.server.help.${help}`, { port: vps.port, user: vps.user })}</p>
-        {state === 'untrusted' && seen && <code className="code">{IDENTITY_COMMAND}</code>}
+        {(state === 'untrusted' || state === 'host_key_changed') && seen && <code className="code">{IDENTITY_COMMAND}</code>}
         {(state === 'untrusted' || state === 'host_key_changed') && seen && (
           <div>
             <div className="muted">{t('net.server.identity')}</div>
@@ -125,6 +126,11 @@ function Connection({ net, vps }: { net: LoadedNetwork; vps: VpsView }) {
               <OpButton net={net} op={{ op: 'trust_host_key', id, key: seen }} primary>
                 {t('net.server.trust')}
               </OpButton>
+            )}
+            {state === 'host_key_changed' && seen && (
+              <Button variant="danger" onClick={() => setAccepting(seen)}>
+                {t('net.server.accept')}
+              </Button>
             )}
             {state === 'no_wireguard' && (
               <OpButton net={net} op={{ op: 'install_wireguard', id }} primary>
@@ -155,6 +161,19 @@ function Connection({ net, vps }: { net: LoadedNetwork; vps: VpsView }) {
           )}
         </dl>
       </div>
+      {accepting && (
+        <ConfirmOp
+          net={net}
+          op={{ op: 'trust_host_key', id, key: accepting }}
+          title={t('net.server.accept_title', { name: vps.name })}
+          text={t('net.server.accept_text')}
+          action={t('net.server.accept')}
+          danger
+          onClose={() => setAccepting(null)}
+        >
+          <code className="code">{accepting}</code>
+        </ConfirmOp>
+      )}
     </Card>
   );
 }

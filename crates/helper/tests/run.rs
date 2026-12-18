@@ -415,6 +415,42 @@ async fn removing_wireguard_keeps_the_configuration() {
     assert!(kept.len() == 1 && kept[0].to_str().unwrap().starts_with("wg0.conf.pxh-removed-"), "{kept:?}");
 }
 
+#[tokio::test]
+async fn only_the_newest_copies_of_a_configuration_are_kept() {
+    let host = wireguard_host(false);
+    fs::create_dir(host.path("wireguard")).unwrap();
+    let write = |name: &str| fs::write(host.path("wireguard").join(name), name).unwrap();
+    let names = || {
+        let mut all: Vec<_> = fs::read_dir(host.path("wireguard"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        all.sort();
+        all
+    };
+    write("wg0.conf");
+    for day in 1..=7 {
+        write(&format!("wg0.conf.pxh-2020010{day}000000"));
+        write(&format!("wg0.conf.pxh-removed-2020010{day}000000"));
+    }
+    // De outra interface ou feitas por outra pessoa: nunca são apagadas.
+    let others = ["wg0.conf.bak", "wg0.conf.pxh-2020", "wg1.conf.pxh-20200101000000"];
+    others.iter().for_each(|name| write(name));
+
+    host.run(Script::WriteWireguard { iface: wg0(), text: Secret::new("novo\n") }).await.unwrap();
+    let left = names();
+    let copies: Vec<_> = left.iter().filter(|n| n.starts_with("wg0.conf.pxh-2") && n.len() > 20).collect();
+    assert_eq!(copies.len(), 5, "{left:?}");
+    assert_eq!(copies[0], "wg0.conf.pxh-20200104000000", "saem as mais antigas");
+    assert_eq!(read(host.path("wireguard").join(copies[4])), "wg0.conf", "a cópia de agora fica");
+    assert_eq!(left.iter().filter(|n| n.contains("removed")).count(), 7);
+
+    host.run(Script::RemoveWireguard(wg0())).await.unwrap();
+    let left = names();
+    assert_eq!(left.iter().filter(|n| n.contains("removed")).count(), 5, "{left:?}");
+    assert!(others.iter().all(|name| left.iter().any(|n| n == name)), "{left:?}");
+}
+
 // ── Volta automática ─────────────────────────────────────────────────────────────────────────
 
 /// `iptables` simulado: cada linha de `hooks` é "tabela cadeia alvo", na ordem; `chains` lista as cadeias criadas.

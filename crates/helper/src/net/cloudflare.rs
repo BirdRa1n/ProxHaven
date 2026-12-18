@@ -27,6 +27,15 @@ pub(super) fn service_text(s: &Service) -> String {
     format!("{:?}://{}:{}", s.scheme, s.host, s.port).to_lowercase()
 }
 
+/// O túnel mudou e o DNS talvez não: a recusa diz o que faltou.
+fn dns_result(error: Option<CfError>, missing: &str) -> Outcome<()> {
+    match error {
+        None => Ok(()),
+        Some(CfError::Denied(_)) => Err(Refusal::with(NetErrorCode::CloudflareDenied, missing)),
+        Some(error) => Err(Refusal { detail: Some(missing.into()), ..Refusal::from(error) }),
+    }
+}
+
 impl Net {
     pub(super) fn cloudflare_for(&self, account: &Stored<Account>) -> Outcome<Cloudflare> {
         let token = self
@@ -160,17 +169,13 @@ impl Net {
         })?;
         self.refresh_tunnel(&client, &tunnel).await;
         // O túnel já mudou; o DNS não. Repetir é seguro e só tenta o que falta.
-        match change.dns_error {
-            None => Ok(()),
-            Some(CfError::Denied(_)) => Err(Refusal::with(NetErrorCode::CloudflareDenied, "dns")),
-            Some(error) => Err(Refusal { detail: Some("dns".into()), ..Refusal::from(error) }),
-        }
+        dns_result(change.dns_error, "dns")
     }
 
     pub(super) async fn remove_route(&self, expected: u64, id: i64, host: Hostname) -> Outcome<()> {
         let (tunnel, account) = self.tunnel(id)?;
         let client = self.cloudflare_for(&account)?;
-        client.remove_route(&tunnel.config.tunnel, &host).await?;
+        let change = client.remove_route(&tunnel.config.tunnel, &host).await?;
         let routes = self.store.read(|v| v.list::<Route>())?;
         let existing = routes.iter().find(|r| r.config.tunnel == id && r.config.host == host.as_str()).map(|r| r.id);
         self.store.change(expected, |tx| match existing {
@@ -178,7 +183,8 @@ impl Net {
             None => Ok(()),
         })?;
         self.refresh_tunnel(&client, &tunnel).await;
-        Ok(())
+        // O endereço já saiu do túnel, mas o registro pode ter ficado. Repetir só tenta o que falta.
+        dns_result(change.dns_error, "dns_left")
     }
 
     async fn refresh_tunnel(&self, client: &Cloudflare, tunnel: &Stored<Tunnel>) {

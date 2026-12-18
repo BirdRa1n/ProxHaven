@@ -258,11 +258,25 @@
     "reason": {
       "network": {
         "cloudflare_denied": {
-          "tunnels": "O token não tem acesso aos túneis. No site do Cloudflare, edite o token e inclua a permissão Conta > Cloudflare Tunnel > Editar."
+          "tunnels": "O token não tem acesso aos túneis. No site do Cloudflare, edite o token e inclua a permissão Conta > Cloudflare Tunnel > Editar.",
+          "dns": "O endereço foi salvo no túnel, mas o registro DNS não mudou. Salve de novo para tentar só o que falta.",
+          "dns_left": "O endereço já saiu do túnel, mas o registro DNS continua no Cloudflare. Remova de novo para tentar só o que falta ou apague o registro no site do Cloudflare."
         },
         "tunnel_in_use": {
           "running": "O cloudflared ainda está rodando numa máquina com este túnel. Remova o cloudflared dessa máquina antes.",
           "routes": "O túnel ainda tem endereços. Remova os endereços antes do túnel."
+        },
+        "cloudflare_unreachable": {
+          "dns": "O endereço foi salvo no túnel, mas o registro DNS não mudou. Salve de novo para tentar só o que falta.",
+          "dns_left": "O endereço já saiu do túnel, mas o registro DNS continua no Cloudflare. Remova de novo para tentar só o que falta ou apague o registro no site do Cloudflare."
+        },
+        "cloudflare_failed": {
+          "dns": "O endereço foi salvo no túnel, mas o registro DNS não mudou. Salve de novo para tentar só o que falta.",
+          "dns_left": "O endereço já saiu do túnel, mas o registro DNS continua no Cloudflare. Remova de novo para tentar só o que falta ou apague o registro no site do Cloudflare."
+        },
+        "failed": {
+          "command": "Um comando falhou na máquina. Para ver o motivo, rode no servidor: journalctl -u proxhaven-helper",
+          "vps_reinstalled": "Esta VPS não tem mais o túnel que o painel conhece, como acontece depois de uma reinstalação. Remova-a do painel e adicione de novo."
         }
       }
     }
@@ -394,11 +408,14 @@
         "not_connected": "O WireGuard está na VPS, mas o servidor Proxmox ainda não faz parte do túnel. Sem isso, só máquinas com WireGuard próprio recebem portas.",
         "ready": "O túnel está pronto para receber portas.",
         "no_answer": "A VPS não respondeu. Veja no site do provedor se ela está ligada e se a porta {{port}} (SSH) está liberada. Enquanto isso, nada pode ser alterado nela.",
-        "host_key_changed": "A identidade da VPS não é mais a que você confirmou. Outra máquina pode estar se passando por ela, por isso o ProxHaven parou de acessá-la. Se você reinstalou a VPS, isso é esperado: remova-a do painel e adicione de novo. Se não reinstalou, fale com o provedor antes de continuar.",
+        "host_key_changed": "A identidade da VPS não é mais a que você confirmou. Outra máquina pode estar se passando por ela, por isso o ProxHaven parou de acessá-la. Se você reinstalou a VPS, remova-a do painel e adicione de novo. Se só a identidade do SSH foi trocada, rode o comando abaixo no console do site do provedor e aceite apenas se o código for igual. Se não sabe por que ela mudou, fale com o provedor antes de continuar.",
         "denied": "A VPS recusou o usuário ou a chave. Confira se a chave pública correspondente está no arquivo ~/.ssh/authorized_keys do usuário {{user}} e se ele tem poderes de root. Para usar outra chave, remova a VPS e adicione de novo."
       },
       "identity": "Identidade apresentada",
       "trust": "É a minha VPS, confirmar",
+      "accept": "Aceitar a identidade nova",
+      "accept_title": "Aceitar a identidade nova de {{name}}?",
+      "accept_text": "Aceite só se o código abaixo for igual ao que o comando mostrou no console do provedor. Se outra máquina estiver no lugar da VPS, ela passa a receber os comandos do ProxHaven.",
       "install": "Instalar o WireGuard",
       "connect": "Conectar ao servidor",
       "detect": "Conferir agora",

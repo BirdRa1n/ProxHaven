@@ -59,7 +59,7 @@ pub(super) fn build(v: &View<'_>, live: &Live, legacy_present: bool) -> Result<N
                 port: c.port,
                 user: c.user.clone(),
                 state: s.seen.state,
-                seen_host_key: s.seen.host_key.clone(),
+                seen_host_key: s.seen.host_key.as_deref().and_then(crate::run::fingerprint),
                 address: c.address.clone(),
                 gateway: c.gateway,
                 public: c.public.clone(),

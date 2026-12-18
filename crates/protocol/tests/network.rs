@@ -47,3 +47,15 @@ fn api_codes_match_the_wire_names() {
         assert_eq!(code.api_code(), format!("network.{}", wire.as_str().unwrap()));
     }
 }
+
+#[test]
+fn the_panel_waits_longer_than_the_slowest_change() {
+    use std::time::Duration;
+    let limit = |op| parse(op).unwrap().op.time_limit();
+    assert_eq!(limit(json!({ "op": "show" })), Duration::from_secs(30));
+    // Soma dos prazos do helper ao tirar uma VPS que parou de responder no meio.
+    let slowest = Duration::from_secs(450);
+    for op in [json!({ "op": "remove_vps", "id": 1, "forwards": [] }), json!({ "op": "install_wireguard", "id": 1 })] {
+        assert!(limit(op.clone()) > slowest, "{op}");
+    }
+}

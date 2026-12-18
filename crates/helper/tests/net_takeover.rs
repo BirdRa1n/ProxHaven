@@ -425,3 +425,13 @@ async fn inspecting_again_keeps_what_was_made_in_proxhaven() {
     assert_eq!(token.expose(), "token-novo");
     assert_eq!((tunnels.len(), routes.len()), (1, 1));
 }
+
+#[tokio::test]
+async fn ports_are_checked_at_the_same_time() {
+    let lab = lab();
+    lab.until_stopped().await;
+    let view = lab.run(NetOp::Take { place: VPS1 }).await.unwrap();
+    let checked: Vec<_> = view.takeover.places[0].checks.iter().map(|c| c.forward).collect();
+    assert_eq!(checked, [15, 16], "na ordem do cadastro");
+    assert_eq!(lab.machines.reaching.lock().unwrap().1, 2, "uma porta lenta não atrasa as outras");
+}

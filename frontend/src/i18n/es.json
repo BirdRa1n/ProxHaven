@@ -258,11 +258,25 @@
     "reason": {
       "network": {
         "cloudflare_denied": {
-          "tunnels": "El token no tiene acceso a los túneles. En el sitio de Cloudflare, edita el token y agrega el permiso Cuenta > Cloudflare Tunnel > Editar."
+          "tunnels": "El token no tiene acceso a los túneles. En el sitio de Cloudflare, edita el token y agrega el permiso Cuenta > Cloudflare Tunnel > Editar.",
+          "dns": "La dirección se guardó en el túnel, pero el registro DNS no cambió. Guarda de nuevo para intentar solo lo que falta.",
+          "dns_left": "La dirección ya salió del túnel, pero el registro DNS sigue en Cloudflare. Quítala de nuevo para intentar solo lo que falta o borra el registro en el sitio de Cloudflare."
         },
         "tunnel_in_use": {
           "running": "cloudflared todavía se está ejecutando en una máquina con este túnel. Quita cloudflared de esa máquina antes.",
           "routes": "El túnel todavía tiene direcciones. Quita las direcciones antes del túnel."
+        },
+        "cloudflare_unreachable": {
+          "dns": "La dirección se guardó en el túnel, pero el registro DNS no cambió. Guarda de nuevo para intentar solo lo que falta.",
+          "dns_left": "La dirección ya salió del túnel, pero el registro DNS sigue en Cloudflare. Quítala de nuevo para intentar solo lo que falta o borra el registro en el sitio de Cloudflare."
+        },
+        "cloudflare_failed": {
+          "dns": "La dirección se guardó en el túnel, pero el registro DNS no cambió. Guarda de nuevo para intentar solo lo que falta.",
+          "dns_left": "La dirección ya salió del túnel, pero el registro DNS sigue en Cloudflare. Quítala de nuevo para intentar solo lo que falta o borra el registro en el sitio de Cloudflare."
+        },
+        "failed": {
+          "command": "Un comando falló en la máquina. Para ver el motivo, ejecuta en el servidor: journalctl -u proxhaven-helper",
+          "vps_reinstalled": "Esta VPS ya no tiene el túnel que el panel conoce, como ocurre tras una reinstalación. Quítala del panel y agrégala de nuevo."
         }
       }
     }
@@ -394,11 +408,14 @@
         "not_connected": "WireGuard está en la VPS, pero el servidor Proxmox aún no forma parte del túnel. Sin eso, solo las máquinas con WireGuard propio reciben puertos.",
         "ready": "El túnel está listo para recibir puertos.",
         "no_answer": "La VPS no respondió. En el sitio del proveedor, mira si está encendida y si el puerto {{port}} (SSH) está permitido. Mientras tanto, no se puede cambiar nada en ella.",
-        "host_key_changed": "La identidad de la VPS ya no es la que confirmaste. Otra máquina puede estar haciéndose pasar por ella, por eso ProxHaven dejó de acceder. Si reinstalaste la VPS, es normal: quítala del panel y agrégala de nuevo. Si no la reinstalaste, habla con el proveedor antes de continuar.",
+        "host_key_changed": "La identidad de la VPS ya no es la que confirmaste. Otra máquina puede estar haciéndose pasar por ella, por eso ProxHaven dejó de acceder. Si reinstalaste la VPS, quítala del panel y agrégala de nuevo. Si solo cambió la identidad de SSH, ejecuta el comando de abajo en la consola del sitio del proveedor y acepta solo si el código es igual. Si no sabes por qué cambió, habla con el proveedor antes de continuar.",
         "denied": "La VPS rechazó el usuario o la clave. Comprueba que la clave pública correspondiente esté en el archivo ~/.ssh/authorized_keys del usuario {{user}} y que tenga poderes de root. Para usar otra clave, quita la VPS y agrégala de nuevo."
       },
       "identity": "Identidad presentada",
       "trust": "Es mi VPS, confirmar",
+      "accept": "Aceptar la identidad nueva",
+      "accept_title": "¿Aceptar la identidad nueva de {{name}}?",
+      "accept_text": "Acepta solo si el código de abajo es igual al que mostró el comando en la consola del proveedor. Si otra máquina ocupa el lugar de la VPS, empezará a recibir los comandos de ProxHaven.",
       "install": "Instalar WireGuard",
       "connect": "Conectar al servidor",
       "detect": "Comprobar ahora",
