@@ -61,5 +61,29 @@ jobs:
         working-directory: e2e
       - run: e2e/run.sh
 
+  # Scripts de rede contra iptables, WireGuard e systemd de verdade, em network namespaces.
+  lab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends iproute2 iptables python3 wireguard-tools
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      # O ip netns exec só monta as pastas do teste sobre pastas que existem.
+      - run: sudo mkdir -p /etc/wireguard /etc/iptables
+      - run: cargo test --locked -p lab
+        env:
+          PROXHAVEN_LAB: '1'
+          # Compila como usuário e roda os testes como root.
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo -E
+
+  shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck
+      - run: shellcheck packaging/*.sh packaging/proxhaven-setup packaging/debian/* packaging/guest-tasks/proxhaven-guest-task e2e/run.sh
+      # Partes carregadas pelo proxhaven-guest-task, sem a linha #!.
+      - run: shellcheck -s bash packaging/guest-tasks/*.sh
+
   package:
     uses: ./.github/workflows/package.yml
