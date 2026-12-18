@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { ApiError, api } from '../../api/client';
 import { useOverview } from '../../api/live';
 import type { Network } from '../../api/network';
@@ -203,11 +203,26 @@ export function GuestField({ value, onChange, containers, extra, optional }: { v
 const TASK_POLL_MS = 1500;
 
 /** Acompanha uma instalação dentro de um container até o fim. */
-export function TaskProgress({ net, start, name, removing }: { net: Network; start: TaskView; name: string; removing?: boolean }) {
+interface TaskProgressProps {
+  net: Network;
+  start: TaskView;
+  name: string;
+  removing?: boolean;
+  /** Devolve `true` quando quem iniciou a tarefa explica a recusa. */
+  onRefused?: (error: ApiError) => boolean;
+}
+
+/** Acompanha uma tarefa pela operação `show_task`, que só lê e não precisa de revisão. */
+export function TaskProgress({ net, start, name, removing, onRefused }: TaskProgressProps) {
   const t = useT();
   const [task, setTask] = useState(start);
   const [error, setError] = useState<unknown>(null);
   const { reload } = net;
+  // Guardado à parte para que um novo render de quem chamou não reinicie a espera.
+  const refused = useRef(onRefused);
+  useEffect(() => {
+    refused.current = onRefused;
+  });
   useEffect(() => {
     if (task.state !== 'running') {
       void reload();
@@ -215,13 +230,13 @@ export function TaskProgress({ net, start, name, removing }: { net: Network; sta
     }
     let current = true;
     const timer = setTimeout(() => {
-      api.networkTask(task.id).then(
-        (next) => current && setTask((last) => next ?? { ...last }),
+      api.changeNetwork({ revision: null, op: { op: 'show_task', id: task.id } }, { background: true }).then(
+        (reply) => current && setTask((last) => (reply.reply === 'task' ? reply.task : { ...last })),
         (problem: unknown) => {
           if (!current) return;
           // Uma falha passageira não significa que a instalação parou.
           if (problem instanceof ApiError && problem.code === 'offline') setTask((last) => ({ ...last }));
-          else setError(problem);
+          else if (!(problem instanceof ApiError && refused.current?.(problem))) setError(problem);
         },
       );
     }, TASK_POLL_MS);

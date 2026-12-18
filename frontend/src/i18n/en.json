@@ -241,7 +241,7 @@
       "cloudflare_unreachable": "Cloudflare did not answer. Check the server's internet connection and try again.",
       "cloudflare_failed": "Cloudflare refused the change.",
       "dns_elsewhere": "This address already points somewhere else.",
-      "tunnel_in_use": "The tunnel still has addresses. Remove the addresses before the tunnel.",
+      "tunnel_in_use": "The tunnel is still in use.",
       "confirmation_mismatch": "The list changed after you saw it. Check the current list and confirm again.",
       "takeover_order": "This step cannot be done yet. Follow the steps in the order shown.",
       "rollback_unavailable": "The automatic return could not be prepared on this machine, so the switch did not start. Nothing was changed.",
@@ -253,6 +253,17 @@
         "port_in_use": "Used by: {{detail}}",
         "dns_elsewhere": "Points to: {{detail}}",
         "other_tunnel": "Current tunnel: {{detail}}"
+      }
+    },
+    "reason": {
+      "network": {
+        "cloudflare_denied": {
+          "tunnels": "The token has no access to tunnels. On the Cloudflare site, edit the token and add the permission Account > Cloudflare Tunnel > Edit."
+        },
+        "tunnel_in_use": {
+          "running": "cloudflared is still running on a machine with this tunnel. Remove cloudflared from that machine first.",
+          "routes": "The tunnel still has addresses. Remove the addresses before the tunnel."
+        }
       }
     }
   },

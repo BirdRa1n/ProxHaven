@@ -107,6 +107,48 @@ test('a tunnel found outside can be associated with a machine', async () => {
   );
 });
 
+test('a token without access to tunnels says which permission is missing', async () => {
+  await open(network(), () => ({ status: 502, body: { code: 'network.cloudflare_denied', detail: 'tunnels' } }));
+  await click('Adicionar conta');
+  await userEvent.type(screen.getByLabelText('Nome da conta'), 'casa');
+  await userEvent.type(screen.getByLabelText('ID da conta'), 'abc');
+  await userEvent.type(screen.getByLabelText('Token da API'), 'token-ficticio');
+  await userEvent.click(inDialog().getByRole('button', { name: 'Adicionar' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('Conta > Cloudflare Tunnel > Editar');
+});
+
+test.each([
+  ['running', /cloudflared ainda está rodando/],
+  ['routes', /ainda tem endereços/],
+])('a tunnel in use (%s) says what to do first', async (detail, text) => {
+  await open(network({ tunnels: [tunnel({ routes: [] })] }), () => ({ status: 409, body: { code: 'network.tunnel_in_use', detail } }));
+  await click('Remover túnel tunel-web');
+  await userEvent.click(inDialog().getByRole('button', { name: 'Remover túnel' }));
+  expect((await inDialog().findByRole('alert')).textContent).toMatch(text);
+});
+
+test('a cloudflared task refused for another tunnel asks before replacing', async () => {
+  const calls = await open(network({ tunnels: [tunnel({ state: 'inactive' })] }), (op) => {
+    if (op.op === 'show_task') return { status: 409, body: { code: 'network.other_tunnel', detail: 'tunel-antigo' } };
+    return { body: { reply: 'task', task: { id: 't', vmid: 201, state: op.op === 'run_guest_task' && op.task.task === 'install_cloudflared' && op.task.replace ? 'done' : 'running', log: [] } } };
+  });
+  await click('Instalar em web-demo');
+  const box = await screen.findByRole('alertdialog', {}, { timeout: 4000 });
+  expect(box.textContent).toContain('tunel-antigo');
+  await userEvent.click(within(box).getByRole('button', { name: 'Substituir' }));
+  await waitFor(() => expect(opsOf(calls).at(-1)?.op).toMatchObject({ op: 'run_guest_task', task: { replace: true } }));
+});
+
+test('a task refused because the machine stopped is explained', async () => {
+  await open(network({ tunnels: [tunnel({ state: 'inactive' })] }), (op) =>
+    op.op === 'show_task'
+      ? { status: 409, body: { code: 'network.guest_stopped' } }
+      : { body: { reply: 'task', task: { id: 't', vmid: 201, state: 'running', log: [] } } },
+  );
+  await click('Instalar em web-demo');
+  expect((await screen.findByRole('alert', {}, { timeout: 4000 })).textContent).toContain('A máquina está desligada');
+});
+
 test('a tunnel with addresses cannot be removed yet', async () => {
   await open();
   expect(((await screen.findByRole('button', { name: 'Remover túnel tunel-web' })) as HTMLButtonElement).disabled).toBe(true);

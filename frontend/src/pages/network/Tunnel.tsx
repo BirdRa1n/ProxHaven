@@ -27,6 +27,13 @@ export function InstallTunnel({ net, tunnel }: { net: LoadedNetwork; tunnel: Tun
   const name = names.guest(vmid);
   const op = (replace: boolean) => ({ op: 'run_guest_task', vmid, task: { task: 'install_cloudflared', tunnel: id, replace } }) as const;
 
+  function refused(problem: ApiError) {
+    if (problem.code !== 'network.other_tunnel') return false;
+    setTask(null);
+    setOther(problem.detail ?? t('app.unknown'));
+    return true;
+  }
+
   async function install() {
     setBusy(true);
     setError(null);
@@ -34,8 +41,7 @@ export function InstallTunnel({ net, tunnel }: { net: LoadedNetwork; tunnel: Tun
       const reply = await net.change(op(false));
       if (reply.reply === 'task') setTask(reply.task);
     } catch (problem) {
-      if (problem instanceof ApiError && problem.code === 'network.other_tunnel') setOther(problem.detail ?? t('app.unknown'));
-      else setError(problem);
+      if (!(problem instanceof ApiError && refused(problem))) setError(problem);
     } finally {
       setBusy(false);
     }
@@ -50,7 +56,7 @@ export function InstallTunnel({ net, tunnel }: { net: LoadedNetwork; tunnel: Tun
       )}
       {busy && <Working />}
       {error != null && <Problem error={error} />}
-      {task && <TaskProgress key={task.id} net={net} start={task} name={name} />}
+      {task && <TaskProgress key={task.id} net={net} start={task} name={name} onRefused={refused} />}
       {other !== null && (
         <ConfirmOp
           net={net}

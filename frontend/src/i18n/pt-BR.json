@@ -241,7 +241,7 @@
       "cloudflare_unreachable": "O Cloudflare não respondeu. Confira a internet do servidor e tente de novo.",
       "cloudflare_failed": "O Cloudflare recusou a mudança.",
       "dns_elsewhere": "Este endereço já aponta para outro lugar.",
-      "tunnel_in_use": "O túnel ainda tem endereços. Remova os endereços antes do túnel.",
+      "tunnel_in_use": "O túnel ainda está em uso.",
       "confirmation_mismatch": "A lista mudou depois que você a viu. Confira a lista atual e confirme de novo.",
       "takeover_order": "Esta etapa ainda não pode ser feita. Siga as etapas na ordem da tela.",
       "rollback_unavailable": "Não foi possível preparar a volta automática nesta máquina, então a troca nem começou. Nada foi alterado.",
@@ -253,6 +253,17 @@
         "port_in_use": "Quem usa: {{detail}}",
         "dns_elsewhere": "Aponta para: {{detail}}",
         "other_tunnel": "Túnel atual: {{detail}}"
+      }
+    },
+    "reason": {
+      "network": {
+        "cloudflare_denied": {
+          "tunnels": "O token não tem acesso aos túneis. No site do Cloudflare, edite o token e inclua a permissão Conta > Cloudflare Tunnel > Editar."
+        },
+        "tunnel_in_use": {
+          "running": "O cloudflared ainda está rodando numa máquina com este túnel. Remova o cloudflared dessa máquina antes.",
+          "routes": "O túnel ainda tem endereços. Remova os endereços antes do túnel."
+        }
       }
     }
   },

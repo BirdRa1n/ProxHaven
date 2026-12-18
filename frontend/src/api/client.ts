@@ -1,4 +1,4 @@
-import type { NetReply, NetworkRequest, NetworkView, TaskView } from './network-types';
+import type { NetReply, NetworkRequest, NetworkView } from './network-types';
 import type {
   ConsoleGrant,
   GuestPage,
@@ -84,10 +84,7 @@ export const api = {
   task: (id: string) => request<TaskStatus>('GET', `/tasks/${encodeURIComponent(id)}`, { background: true }),
   console: (g: GuestRef) => request<ConsoleGrant>('POST', `/guests/${guestPath(g)}/console`),
   network: (options?: Options) => request<NetworkView>('GET', '/network', options),
-  changeNetwork: (body: NetworkRequest) => request<NetReply>('POST', '/network', { body }),
-  async networkTask(id: string): Promise<TaskView | null> {
-    const body: NetworkRequest = { revision: null, op: { op: 'show_task', id } };
-    const reply = await request<NetReply>('POST', '/network', { body, background: true });
-    return reply.reply === 'task' ? reply.task : null;
-  },
+  /** Leituras automáticas, como acompanhar uma tarefa, passam `background` para não estender a sessão. */
+  changeNetwork: (body: NetworkRequest, { background = false } = {}) =>
+    request<NetReply>('POST', '/network', { body, background }),
 };
