@@ -547,7 +547,8 @@ pub struct Finding {
     /// Linha exata do `iptables`, quando houver.
     pub line: Option<String>,
     pub choices: Vec<Choice>,
-    pub choice: Choice,
+    /// `None` enquanto ninguém decidiu, nos casos em que o painel não pode decidir sozinho.
+    pub choice: Option<Choice>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

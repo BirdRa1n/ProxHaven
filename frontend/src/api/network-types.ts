@@ -185,7 +185,8 @@ export interface Finding {
   /** Linha exata do `iptables`, quando houver. */
   line: string | null;
   choices: Choice[];
-  choice: Choice;
+  /** `null` enquanto ninguém decidiu. */
+  choice: Choice | null;
 }
 
 export interface TakeoverView {

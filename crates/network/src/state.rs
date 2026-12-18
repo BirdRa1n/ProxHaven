@@ -155,6 +155,14 @@ impl Snapshot {
     }
 
     /// As cadeias do WG Manager existem, ligadas ou não.
+    /// Algum gancho, nosso ou do WG Manager, está ligado.
+    pub fn any_hook(&self) -> bool {
+        [Owner::ProxHaven, Owner::Legacy].into_iter().flat_map(Owner::hooks).any(|(_, chain, to)| {
+            let hook = format!("-A {chain} -j {to}");
+            self.chain(chain).any(|line| line == hook)
+        })
+    }
+
     pub fn has_legacy(&self) -> bool {
         self.legacy
     }

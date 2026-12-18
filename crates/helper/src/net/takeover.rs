@@ -9,7 +9,7 @@ use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use network::{Owner, Path, Protocol, Snapshot, VpsNet, apply_input, hooks_input, host_chains, vps_chains};
+use network::{Owner, Path, Protocol, Snapshot, VpsNet, hooks_input, host_chains, restore_input, vps_chains};
 use protocol::network::{
     Choice, FindingKind, NetErrorCode, Place, PlaceState, PortCheck, Reach, RollbackReason, Stage, Target,
 };
@@ -22,6 +22,8 @@ use crate::store::{Forward, Stored, Takeover, Vps};
 
 /// Tempo para confirmar uma máquina antes da volta automática.
 pub const TRY_SECONDS: u32 = 120;
+/// Depois do prazo, quanto esperar antes de dar a máquina como devolvida sem perguntar a ela.
+const EXPIRE_GRACE: i64 = 30;
 /// Prazo para desfazer a troca.
 const UNDO_DAYS: i64 = 30;
 
@@ -90,6 +92,22 @@ impl Net {
         if takeover.view.stage != Stage::Inspected {
             return Err(order());
         }
+        if takeover.view.findings.iter().any(|f| f.choice.is_none()) {
+            return Err(Refusal::with(NetErrorCode::TakeoverOrder, "sites"));
+        }
+        // Cada máquina precisa conseguir agendar a volta antes de o WG Manager parar. Antes da troca,
+        // a volta não muda nada se disparar, então o teste é inofensivo.
+        for place in &takeover.view.places {
+            let (runner, _) = self.place_runner(place.place)?;
+            let label = match place.place {
+                Place::Host => "host".to_owned(),
+                Place::Vps { id } => format!("vps:{id}"),
+            };
+            if runner.run(&Script::Arm { seconds: 3600 }, READ_LIMIT).await.is_err() {
+                return Err(Refusal::with(NetErrorCode::RollbackUnavailable, label));
+            }
+            runner.run(&Script::Disarm, READ_LIMIT).await?;
+        }
         let folder = self.backup_dir().join(now().to_string());
         let private = |path: &PathBuf| DirBuilder::new().recursive(true).mode(0o700).create(path);
         let failed = |e: std::io::Error| {
@@ -128,7 +146,8 @@ impl Net {
         })?;
 
         // As escolhas de trazer para o painel passam a valer agora, já com a cópia feita.
-        let imports: Vec<_> = takeover.view.findings.iter().filter(|f| f.choice == Choice::Import).cloned().collect();
+        let imports: Vec<_> =
+            takeover.view.findings.iter().filter(|f| f.choice == Some(Choice::Import)).cloned().collect();
         let forwards = self.store.read(|v| v.list::<Forward>())?;
         let all_vps = self.store.read(|v| v.list::<Vps>())?;
         let audit_from = self.store.audit_since(0)?.last().map_or(0, |a| a.id);
@@ -208,8 +227,12 @@ impl Net {
         // 1. As nossas cadeias, ainda sem ganchos: nada muda para o tráfego.
         let state = Self::read_state(runner.as_ref()).await?;
         let rules = state.rules.as_deref().ok_or(Refusal::with(NetErrorCode::Failed, "no_iptables"))?;
-        let now_owner = Snapshot::parse(rules).owner();
-        runner.run(&Script::ApplyChains(apply_input(&chains, &Snapshot::parse(rules), now_owner)), APPLY_LIMIT).await?;
+        let snapshot = Snapshot::parse(rules);
+        // Só uma máquina inteira do WG Manager, ou ainda sem ganchos, pode ser trocada com segurança.
+        if snapshot.owner() != Some(Owner::Legacy) && snapshot.any_hook() {
+            return Err(Refusal::with(NetErrorCode::Failed, "mixed_hooks"));
+        }
+        runner.run(&Script::ApplyChains(restore_input(&chains)), APPLY_LIMIT).await?;
         let before = self.checks(place).await?;
 
         // 2. A volta automática fica agendada na própria máquina antes da troca.
@@ -272,11 +295,11 @@ impl Net {
         let mut takeover = self.takeover()?;
         let at =
             takeover.view.places.iter().position(|p| p.place == place).ok_or(Refusal::new(NetErrorCode::NotFound))?;
-        let PlaceState::Trying { until } = takeover.view.places[at].state else { return Err(order()) };
+        let PlaceState::Trying { .. } = takeover.view.places[at].state else { return Err(order()) };
         let (runner, _) = self.place_runner(place)?;
         let output = runner.run(&Script::Disarm, READ_LIMIT).await?;
-        if until < now() || !disarmed(&output) {
-            // A volta automática já aconteceu na máquina.
+        // Quem sabe se a volta aconteceu é a máquina, não o relógio daqui.
+        if !disarmed(&output) {
             takeover.view.places[at].state = PlaceState::RolledBack { reason: RollbackReason::Expired };
             self.save(expected, &takeover)?;
             return Err(Refusal::new(NetErrorCode::Expired));
@@ -307,11 +330,14 @@ impl Net {
 
     /// Marca como devolvidas as máquinas cujo prazo passou: a volta já aconteceu nelas.
     pub(super) fn expire(&self) -> Outcome<()> {
+        // Com uma alteração em andamento, ela decide; a próxima leitura confere de novo.
+        let Ok(_turn) = self.queue.try_lock() else { return Ok(()) };
         let mut takeover = self.takeover()?;
         let mut changed = false;
         for p in &mut takeover.view.places {
+            // Com folga: o relógio daqui e o da máquina podem diferir um pouco.
             if let PlaceState::Trying { until } = p.state
-                && until < now()
+                && until + EXPIRE_GRACE < now()
             {
                 p.state = PlaceState::RolledBack { reason: RollbackReason::Expired };
                 changed = true;
@@ -359,7 +385,7 @@ impl Net {
         }
         for id in &ids {
             let f = takeover.view.findings.iter().find(|f| &f.id == id).ok_or(Refusal::new(NetErrorCode::NotFound))?;
-            if f.choice != Choice::RemoveLater {
+            if f.choice != Some(Choice::RemoveLater) {
                 return Err(Refusal::new(NetErrorCode::ConfirmationMismatch));
             }
         }

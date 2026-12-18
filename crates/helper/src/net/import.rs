@@ -52,7 +52,9 @@ fn host_of(url: &str) -> String {
 }
 
 fn finding(id: String, what: FindingKind, place: Option<Place>, line: Option<String>, choices: &[Choice]) -> Finding {
-    Finding { id, what, place, line, choices: choices.to_vec(), choice: choices[0] }
+    // Perder os sites é decisão de quem usa, nunca um padrão.
+    let choice = if matches!(what, FindingKind::SitesNotSupported { .. }) { None } else { choices.first().copied() };
+    Finding { id, what, place, line, choices: choices.to_vec(), choice }
 }
 
 impl Net {
@@ -70,7 +72,7 @@ impl Net {
         let known = self.store.read(|v| v.list::<Vps>())?;
 
         self.store.change(expected, |tx| {
-            wipe(tx)?;
+            wipe(tx, &setup)?;
             import(tx, &setup, base, &known)
         })?;
 
@@ -120,8 +122,12 @@ impl Net {
 
         // Decisões já tomadas continuam valendo para o mesmo achado.
         for f in &mut findings {
-            if let Some(old) =
-                takeover.view.findings.iter().find(|o| o.id == f.id).filter(|o| f.choices.contains(&o.choice))
+            if let Some(old) = takeover
+                .view
+                .findings
+                .iter()
+                .find(|o| o.id == f.id)
+                .filter(|o| o.choice.is_some_and(|c| f.choices.contains(&c)))
             {
                 f.choice = old.choice;
             }
@@ -166,21 +172,38 @@ impl Net {
         if !found.choices.contains(&choice) {
             return Err(Refusal::new(NetErrorCode::InvalidTarget));
         }
-        found.choice = choice;
+        found.choice = Some(choice);
         self.store.change(expected, |tx| tx.save_takeover(&takeover))?;
         Ok(())
     }
 }
 
-fn wipe(tx: &Tx<'_>) -> crate::store::Result<()> {
-    for r in tx.list::<Route>()? {
+/// Tira o que veio do WG Manager para importar de novo. O que foi criado no ProxHaven fica.
+fn wipe(tx: &Tx<'_>, setup: &LegacySetup) -> crate::store::Result<()> {
+    let legacy_tunnels: Vec<&str> = setup.tunnels.iter().filter_map(|t| t.tunnel_id.as_deref()).collect();
+    let old: Vec<i64> = tx
+        .list::<Tunnel>()?
+        .iter()
+        .filter(|t| legacy_tunnels.contains(&t.config.tunnel.as_str()))
+        .map(|t| t.id)
+        .collect();
+    for r in tx.list::<Route>()?.iter().filter(|r| old.contains(&r.config.tunnel)) {
         tx.remove::<Route>(r.id)?;
     }
-    for t in tx.list::<Tunnel>()? {
-        tx.remove::<Tunnel>(t.id)?;
+    for id in &old {
+        tx.remove::<Tunnel>(*id)?;
     }
+    let legacy_accounts: Vec<&str> = setup
+        .credentials
+        .iter()
+        .filter_map(|c| c.account_id.as_deref())
+        .chain(setup.tunnels.iter().filter_map(|t| t.account_id.as_deref()))
+        .collect();
+    let in_use: Vec<i64> = tx.list::<Tunnel>()?.iter().map(|t| t.config.account).collect();
     for a in tx.list::<Account>()? {
-        tx.remove::<Account>(a.id)?;
+        if legacy_accounts.contains(&a.config.account.as_str()) && !in_use.contains(&a.id) {
+            tx.remove::<Account>(a.id)?;
+        }
     }
     for f in tx.list::<Forward>()? {
         tx.remove::<Forward>(f.id)?;
@@ -286,13 +309,19 @@ fn import(tx: &Tx<'_>, setup: &LegacySetup, base: &FsPath, known: &[Stored<Vps>]
         };
         tx.add(Some(r.id), &forward)?;
     }
-    let mut accounts: Vec<(String, i64)> = Vec::new();
+    // Contas que ficaram, criadas no ProxHaven, servem para os túneis do WG Manager da mesma conta.
+    let mut accounts: Vec<(String, i64)> =
+        tx.list::<Account>()?.into_iter().map(|a| (a.config.account, a.id)).collect();
     for c in setup.credentials.iter().filter(|c| c.provider.eq_ignore_ascii_case("cloudflare")) {
         let (Some(account), Some(token)) = (&c.account_id, &c.api_token) else { continue };
+        if accounts.iter().any(|(a, _)| a == account) {
+            continue;
+        }
         let id = tx.add(None, &Account { name: name(&c.name, "Cloudflare"), account: account.clone() })?;
         tx.set_secret(SecretOf::AccountToken(id), &Secret::new(token.expose()))?;
         accounts.push((account.clone(), id));
     }
+    let mut imported: Vec<(i64, i64)> = Vec::new();
     for t in &setup.tunnels {
         let Some(tunnel) = &t.tunnel_id else { continue };
         let account = match accounts.iter().find(|(a, _)| Some(a) == t.account_id.as_ref()) {
@@ -307,14 +336,18 @@ fn import(tx: &Tx<'_>, setup: &LegacySetup, base: &FsPath, known: &[Stored<Vps>]
         };
         let vmid = t.guest_id.and_then(|g| setup.guests.iter().find(|x| x.id == g)).map(|g| g.vmid);
         let place = vmid.map_or(TunnelPlace::Unknown, |vmid| TunnelPlace::Guest { vmid });
-        tx.add(Some(t.id), &Tunnel { account, tunnel: tunnel.clone(), name: t.name.clone(), place })?;
+        // Mantém o número do WG Manager, a menos que um túnel criado no ProxHaven já o use.
+        let free = tx.get::<Tunnel>(t.id)?.is_none();
+        let id =
+            tx.add(free.then_some(t.id), &Tunnel { account, tunnel: tunnel.clone(), name: t.name.clone(), place })?;
         if let Some(token) = &t.token {
-            tx.set_secret(SecretOf::TunnelToken(t.id), &Secret::new(token.expose()))?;
+            tx.set_secret(SecretOf::TunnelToken(id), &Secret::new(token.expose()))?;
         }
+        imported.push((t.id, id));
     }
-    let tunnels: Vec<i64> = tx.list::<Tunnel>()?.iter().map(|t| t.id).collect();
-    for r in setup.routes.iter().filter(|r| tunnels.contains(&r.tunnel_id)) {
-        tx.add(None, &Route { tunnel: r.tunnel_id, host: host_of(&r.public_url), service: r.service.clone() })?;
+    for r in &setup.routes {
+        let Some((_, tunnel)) = imported.iter().find(|(legacy, _)| *legacy == r.tunnel_id) else { continue };
+        tx.add(None, &Route { tunnel: *tunnel, host: host_of(&r.public_url), service: r.service.clone() })?;
     }
     Ok(())
 }

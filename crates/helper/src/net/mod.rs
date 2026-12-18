@@ -253,12 +253,12 @@ impl Net {
         });
     }
 
-    /// Lê todas as máquinas agora e guarda o que viu. Espera a alteração em andamento.
+    /// Lê todas as máquinas agora e guarda o que viu.
+    ///
+    /// Não entra na fila: só grava o que viu, sem mudar a revisão, e uma VPS lenta não pode
+    /// atrasar uma confirmação da troca até o prazo dela acabar.
     pub async fn refresh_now(&self) {
-        {
-            let _turn = self.queue.lock().await;
-            self.refresh().await;
-        }
+        self.refresh().await;
         let mut live = self.live();
         live.refreshing = false;
         live.refreshed_at = Some(Instant::now());

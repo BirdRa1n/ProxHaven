@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use network::Path;
 use network::follow::{Decision, FollowIssue, GuestNet, Lan, decide, parse_neighbors, sightings};
 use network::machine::{addresses, default_route};
-use protocol::network::{NetIssue, Target};
+use protocol::network::{NetIssue, PlaceState, Target};
 
 use super::{Net, READ_LIMIT};
 use crate::run::Script;
@@ -15,7 +15,9 @@ impl Net {
     /// Uma leitura. Um endereço novo só vale depois de visto duas vezes seguidas.
     pub(super) async fn follow(&self) {
         let Ok(view) = self.view() else { return };
-        if !view.editable {
+        // Durante o teste de uma máquina da troca, nada além dela mexe nas regras.
+        let trying = view.takeover.places.iter().any(|p| matches!(p.state, PlaceState::Trying { .. }));
+        if !view.editable || trying {
             return;
         }
         let _turn = self.queue.lock().await;

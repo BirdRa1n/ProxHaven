@@ -2,6 +2,7 @@ mod common;
 
 use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;
+use std::time::Duration;
 
 use common::machine::{EMPTY_RULES, Fake, FakeMachine, FakeMachines, restore};
 use helper::net::{Net, Refusal};
@@ -171,7 +172,7 @@ async fn inspecting_copies_the_old_panel_and_lists_what_does_not_match() {
         .iter()
         .find(|f| matches!(f.what, FindingKind::NotRegistered { port: 9999, .. }))
         .unwrap();
-    assert_eq!((stray.choice, stray.choices.contains(&Choice::Import)), (Choice::Leave, true));
+    assert_eq!((stray.choice, stray.choices.contains(&Choice::Import)), (Some(Choice::Leave), true));
     assert_eq!(view.vps[0].peers.iter().filter(|p| p.role == protocol::network::PeerRole::Host).count(), 1);
     assert_eq!(lab.owner(&lab.vps), Some(Owner::Legacy), "ler não muda nada");
     assert_eq!(lab.vps.with(|f| f.persisted), 0);
@@ -179,7 +180,7 @@ async fn inspecting_copies_the_old_panel_and_lists_what_does_not_match() {
     // Repetir mantém as decisões.
     lab.run(NetOp::Decide { finding: stray.id.clone(), choice: Choice::Import }).await.unwrap();
     let view = lab.run(NetOp::Inspect).await.unwrap();
-    assert_eq!(view.takeover.findings.iter().find(|f| f.id == stray.id).unwrap().choice, Choice::Import);
+    assert_eq!(view.takeover.findings.iter().find(|f| f.id == stray.id).unwrap().choice, Some(Choice::Import));
     assert_eq!(view.forwards.len(), 3, "sem duplicar");
 }
 
@@ -313,4 +314,114 @@ async fn cleaning_up_removes_the_old_chains_for_good() {
     lab.run(NetOp::CleanUp).await.unwrap();
     assert!(!lab.vps.rules().contains("WGM-") && !lab.host.rules().contains("WGM-"));
     assert_eq!(lab.run(NetOp::UndoTakeover).await.unwrap_err().code, NetErrorCode::RollbackUnavailable);
+}
+
+#[tokio::test]
+async fn reading_the_machines_never_holds_up_keeping_one() {
+    let lab = lab();
+    lab.until_stopped().await;
+    lab.run(NetOp::Take { place: VPS1 }).await.unwrap();
+    lab.vps.with(|f| f.slow_read = Some(Duration::from_secs(5)));
+    let net = lab.net.clone();
+    let reading = tokio::spawn(async move { net.tick().await });
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let kept = tokio::time::timeout(Duration::from_secs(1), lab.run(NetOp::Keep { place: VPS1 })).await;
+    assert_eq!(kept.expect("a leitura segurou a confirmação").unwrap().takeover.places[0].state, PlaceState::Taken);
+    reading.abort();
+}
+
+#[tokio::test]
+async fn sites_must_be_given_up_on_purpose_before_the_backup() {
+    let lab = lab();
+    let db = lab._dir.path().join("wg-manager/data.db");
+    rusqlite::Connection::open(db)
+        .unwrap()
+        .execute_batch("INSERT INTO sites (id, hostname, upstream_ip, upstream_port) VALUES (1, 'site.example.com', '192.168.1.50', 80);")
+        .unwrap();
+    let view = lab.run(NetOp::Inspect).await.unwrap();
+    let sites = view.takeover.findings.iter().find(|f| f.id == "sites").unwrap();
+    assert_eq!(sites.choice, None, "ninguém decidiu ainda");
+    let refused = lab.run(NetOp::BackUp).await.unwrap_err();
+    assert_eq!((refused.code, refused.detail.as_deref()), (NetErrorCode::TakeoverOrder, Some("sites")));
+    lab.run(NetOp::Decide { finding: "sites".into(), choice: Choice::Accept }).await.unwrap();
+    assert_eq!(lab.run(NetOp::BackUp).await.unwrap().takeover.stage, Stage::BackedUp);
+}
+
+#[tokio::test]
+async fn a_machine_that_cannot_schedule_the_rollback_stops_nothing() {
+    let lab = lab();
+    lab.vps.with(|f| f.no_timer = true);
+    lab.run(NetOp::Inspect).await.unwrap();
+    let refused = lab.run(NetOp::BackUp).await.unwrap_err();
+    assert_eq!((refused.code, refused.detail.as_deref()), (NetErrorCode::RollbackUnavailable, Some("vps:1")));
+    assert_eq!(lab.net.view().unwrap().takeover.stage, Stage::Inspected);
+    assert!(lab.host.with(|f| f.legacy_active), "o WG Manager continua ligado");
+
+    lab.vps.with(|f| f.no_timer = false);
+    lab.run(NetOp::BackUp).await.unwrap();
+    assert!(!lab.vps.with(|f| f.armed) && !lab.host.with(|f| f.armed), "o teste do agendamento não fica armado");
+}
+
+#[tokio::test]
+async fn a_machine_with_half_the_old_hooks_is_left_alone() {
+    let lab = lab();
+    lab.until_stopped().await;
+    lab.vps.with(|f| f.rules = f.rules.replace("-A FORWARD -j WGM-FWD\n", ""));
+    let before = lab.vps.rules();
+    assert!(before.contains("-A PREROUTING -j WGM-PRE"), "{before}");
+    let refused = lab.run(NetOp::Take { place: VPS1 }).await.unwrap_err();
+    assert_eq!((refused.code, refused.detail.as_deref()), (NetErrorCode::Failed, Some("mixed_hooks")));
+    assert_eq!(lab.vps.rules(), before, "nenhum gancho mudou");
+    assert!(!lab.vps.with(|f| f.armed));
+}
+
+#[tokio::test]
+async fn keeping_just_after_the_deadline_trusts_the_machine() {
+    let lab = lab();
+    lab.until_stopped().await;
+    lab.run(NetOp::Take { place: VPS1 }).await.unwrap();
+    // O prazo daqui passou por pouco, mas a volta ainda não disparou na máquina.
+    let mut takeover = lab.net.store().read(|v| v.takeover()).unwrap();
+    let late = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64 - 2;
+    takeover.view.places[0].state = PlaceState::Trying { until: late };
+    lab.net.store().save_takeover(&takeover).unwrap();
+    assert!(lab.vps.with(|f| f.armed && !f.fired));
+
+    let view = lab.run(NetOp::Keep { place: VPS1 }).await.unwrap();
+    assert_eq!(view.takeover.places[0].state, PlaceState::Taken);
+    assert_eq!(lab.owner(&lab.vps), Some(Owner::ProxHaven));
+    assert_eq!(lab.vps.with(|f| f.persisted), 1, "ficou gravado na máquina");
+}
+
+#[tokio::test]
+async fn inspecting_again_keeps_what_was_made_in_proxhaven() {
+    use helper::store::{Account, Route, SecretOf, Tunnel};
+    let lab = lab();
+    lab.run(NetOp::Inspect).await.unwrap();
+    let store = lab.net.store();
+    store
+        .change(store.revision().unwrap(), |tx| {
+            let account =
+                tx.add(None, &Account { name: "Nova".to_owned().try_into().unwrap(), account: "acc-nova".into() })?;
+            tx.set_secret(SecretOf::AccountToken(account), &pve_client::Secret::new("token-novo"))?;
+            let tunnel = tx.add(
+                None,
+                &Tunnel {
+                    account,
+                    tunnel: "33333333-3333-4333-8333-333333333333".into(),
+                    name: "novo".into(),
+                    place: protocol::network::TunnelPlace::Host,
+                },
+            )?;
+            tx.add(None, &Route { tunnel, host: "novo.example.com".into(), service: "http://192.168.1.60:80".into() })?;
+            Ok(())
+        })
+        .unwrap();
+    lab.run(NetOp::Inspect).await.unwrap();
+    let (accounts, tunnels, routes) =
+        store.read(|v| Ok((v.list::<Account>()?, v.list::<Tunnel>()?, v.list::<Route>()?))).unwrap();
+    assert_eq!(accounts.iter().map(|a| a.config.account.as_str()).collect::<Vec<_>>(), ["acc-nova"]);
+    let token = store.read(|v| v.secret(SecretOf::AccountToken(accounts[0].id))).unwrap().unwrap();
+    assert_eq!(token.expose(), "token-novo");
+    assert_eq!((tunnels.len(), routes.len()), (1, 1));
 }

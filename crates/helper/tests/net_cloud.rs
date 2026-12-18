@@ -259,3 +259,21 @@ async fn a_guest_gets_its_own_tunnel_to_the_vps() {
     assert!(!lab.vps.with(|f| f.confs["wg0"].clone()).contains("CT 110"));
     assert_eq!(lab.net.view().unwrap().vps[0].peers.len(), 1);
 }
+
+#[tokio::test]
+async fn a_route_whose_dns_did_not_change_says_so_and_can_be_retried() {
+    let lab = lab().await;
+    lab.account().await;
+    lab.run(NetOp::AdoptTunnel { account: 1, tunnel: TUNNEL.into(), place: TunnelPlace::Host }).await.unwrap();
+    lab.cf.state().dns_access = cf_mock::Access::None;
+    let refused = lab.run(route("app.example.com", false)).await.unwrap_err();
+    assert_eq!(refused, Refusal::with(NetErrorCode::CloudflareDenied, "dns"));
+    assert!(lab.cf.state().dns("app.example.com").is_empty());
+    assert!(lab.cf.state().tunnel(TUNNEL).config.to_string().contains("app.example.com"), "o túnel já mudou");
+
+    lab.cf.state().dns_access = cf_mock::Access::Write;
+    let view = lab.run(route("app.example.com", false)).await.unwrap();
+    assert_eq!(lab.cf.state().dns("app.example.com"), [format!("CNAME {TUNNEL}.cfargotunnel.com")]);
+    let routes = &view.tunnels.iter().find(|t| t.id == Some(1)).unwrap().routes;
+    assert_eq!(routes.iter().filter(|r| r.host == "app.example.com").count(), 1, "sem repetir");
+}

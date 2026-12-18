@@ -96,6 +96,10 @@ pub struct Fake {
     /// A volta automática já aconteceu (o prazo passou).
     pub fired: bool,
     pub legacy_active: bool,
+    /// Demora para responder à leitura do estado, como uma VPS lenta.
+    pub slow_read: Option<Duration>,
+    /// Sem `systemd-run`: não dá para agendar a volta.
+    pub no_timer: bool,
 }
 
 /// Valor de uma linha `Nome = valor` do bloco de interface.
@@ -189,6 +193,9 @@ impl FakeMachine {
                 ok(if f.legacy_active { "active\n" } else { "inactive\n" })
             }
             Script::Arm { .. } => {
+                if f.no_timer {
+                    return Err(RunError::Failed(Output { code: 1, stdout: String::new(), stderr: String::new() }));
+                }
                 f.armed = true;
                 ok("")
             }
@@ -234,7 +241,13 @@ impl FakeMachine {
 
 impl Runner for FakeMachine {
     fn run<'a>(&'a self, script: &'a Script, _limit: Duration) -> Run<'a> {
-        Box::pin(async move { self.answer(script) })
+        Box::pin(async move {
+            let slow = self.with(|f| f.slow_read);
+            if let (Some(wait), Script::ReadState) = (slow, script) {
+                tokio::time::sleep(wait).await;
+            }
+            self.answer(script)
+        })
     }
 }
 

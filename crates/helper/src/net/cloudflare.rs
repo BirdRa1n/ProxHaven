@@ -150,7 +150,7 @@ impl Net {
     pub(super) async fn save_route(&self, expected: u64, input: RouteInput) -> Outcome<()> {
         let (tunnel, account) = self.tunnel(input.tunnel)?;
         let client = self.cloudflare_for(&account)?;
-        client.save_route(&tunnel.config.tunnel, &input.host, &input.service, input.replace_dns).await?;
+        let change = client.save_route(&tunnel.config.tunnel, &input.host, &input.service, input.replace_dns).await?;
         let routes = self.store.read(|v| v.list::<Route>())?;
         let existing = routes.iter().find(|r| r.config.tunnel == tunnel.id && r.config.host == input.host.as_str());
         let config = Route { tunnel: tunnel.id, host: input.host.to_string(), service: service_text(&input.service) };
@@ -159,7 +159,12 @@ impl Net {
             None => tx.add(None, &config).map(|_| ()),
         })?;
         self.refresh_tunnel(&client, &tunnel).await;
-        Ok(())
+        // O túnel já mudou; o DNS não. Repetir é seguro e só tenta o que falta.
+        match change.dns_error {
+            None => Ok(()),
+            Some(CfError::Denied(_)) => Err(Refusal::with(NetErrorCode::CloudflareDenied, "dns")),
+            Some(error) => Err(Refusal { detail: Some("dns".into()), ..Refusal::from(error) }),
+        }
     }
 
     pub(super) async fn remove_route(&self, expected: u64, id: i64, host: Hostname) -> Outcome<()> {
