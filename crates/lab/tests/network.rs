@@ -1,6 +1,9 @@
 //! Scripts de `helper::run` contra iptables, WireGuard e systemd de verdade.
 //!
 //! Ignorados sem `PROXHAVEN_LAB=1` no Linux, com root. No CI: job `lab` em `.github/workflows/ci.yml`.
+//!
+//! Rodam um de cada vez (`--test-threads=1`): a unidade `proxhaven-rollback` do systemd é uma só para
+//! todas as redes simuladas, e a volta de um teste pararia a volta agendada de outro.
 
 use std::os::unix::fs::PermissionsExt;
 use std::time::Duration;

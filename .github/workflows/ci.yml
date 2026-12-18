@@ -70,7 +70,8 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       # O ip netns exec só monta as pastas do teste sobre pastas que existem.
       - run: sudo mkdir -p /etc/wireguard /etc/iptables
-      - run: cargo test --locked -p lab
+      # Um de cada vez: a unidade proxhaven-rollback do systemd é uma só para todas as redes simuladas.
+      - run: cargo test --locked -p lab -- --test-threads=1
         env:
           PROXHAVEN_LAB: '1'
           # Compila como usuário e roda os testes como root.
