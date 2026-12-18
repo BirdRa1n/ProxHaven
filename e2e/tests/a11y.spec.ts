@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, login, test } from './base';
+import { mockNetwork, network } from './network';
 
 async function check(page: Page, name: string) {
   const { violations } = await new AxeBuilder({ page }).analyze();
@@ -15,6 +16,7 @@ async function check(page: Page, name: string) {
 }
 
 test('todas as telas são acessíveis e cabem na largura', async ({ page, t }) => {
+  await mockNetwork(page, () => network());
   await page.goto('/');
   await expect(page.getByLabel(t('login.password'))).toBeVisible();
   await check(page, 'entrada');
@@ -34,7 +36,10 @@ test('todas as telas são acessíveis e cabem na largura', async ({ page, t }) =
   await visit('/machines/pve/lxc/202', heading('db-demo'), 'maquina-desligada');
   await visit('/machines/pve/qemu/301', heading('vm-demo'), 'vm');
   await visit('/machines/pve/lxc/999', heading(t('guest.removed')), 'removida');
-  await visit('/migration', async () => expect(page.getByRole('table')).toBeVisible(), 'migracao');
+  await visit('/network/ports', heading(t('net.ports')), 'rede-portas');
+  await visit('/network/vps/1', heading('vps-demo'), 'rede-vps');
+  await visit('/network/cloudflare', heading(t('net.cloudflare')), 'rede-cloudflare');
+  await visit('/network/takeover', heading(t('net.takeover')), 'rede-troca');
   await visit(
     '/machines/pve/lxc/201/console',
     async () => expect(page.getByText(t('console.connected'), { exact: true })).toBeVisible(),

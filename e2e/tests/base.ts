@@ -44,5 +44,5 @@ export async function fillLogin(page: Page, t: Translate, user: string, password
 export async function login(page: Page, t: Translate, path = '/', user = 'admin') {
   await page.goto(path);
   await fillLogin(page, t, user);
-  await expect(page.getByRole('navigation')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: t('nav.label') })).toBeVisible();
 }
