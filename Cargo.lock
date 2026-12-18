@@ -2474,6 +2474,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "legacy",
+ "network",
  "protocol",
  "pve-client",
  "pve-mock",

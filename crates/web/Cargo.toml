@@ -12,6 +12,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+network.workspace = true
 axum.workspace = true
 axum-server.workspace = true
 futures-util.workspace = true
