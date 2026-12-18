@@ -96,9 +96,9 @@
     "vps_silent_hint": "The VPS may be off or offline",
     "tunnel_down": "Tunnel {{name}} is down",
     "tunnel_down_hint": "Its addresses do not open",
-    "address_taken": "Another machine has the address of {{name}}",
-    "address_taken_hint": "Check where the ports lead",
-    "address_outside_lan": "{{name}} moved to an address outside the local network",
+    "address_taken": "Port {{name}} leads to an address that now belongs to another machine",
+    "address_taken_hint": "The port stays on the previous address. Check which machine it should lead to.",
+    "address_outside_lan": "The machine behind port {{name}} moved to an address outside the local network",
     "address_outside_lan_hint": "The port stays on the previous address",
     "legacy_running": "{{name}} was started again",
     "legacy_running_hint": "Two panels should not change the same network"

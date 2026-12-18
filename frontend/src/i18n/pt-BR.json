@@ -96,9 +96,9 @@
     "vps_silent_hint": "A VPS pode estar desligada ou sem internet",
     "tunnel_down": "Túnel {{name}} parado",
     "tunnel_down_hint": "Os endereços dele não abrem",
-    "address_taken": "O endereço de {{name}} está com outra máquina",
-    "address_taken_hint": "Confira o destino das portas",
-    "address_outside_lan": "{{name}} mudou para um endereço fora da rede local",
+    "address_taken": "A porta {{name}} leva a um endereço que agora é de outra máquina",
+    "address_taken_hint": "A porta continua no endereço anterior. Confira para qual máquina ela deve levar.",
+    "address_outside_lan": "A máquina da porta {{name}} mudou para um endereço fora da rede local",
     "address_outside_lan_hint": "A porta continua no endereço anterior",
     "legacy_running": "O {{name}} foi ligado de novo",
     "legacy_running_hint": "Dois painéis não devem alterar a mesma rede"

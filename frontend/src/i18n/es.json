@@ -96,9 +96,9 @@
     "vps_silent_hint": "La VPS puede estar apagada o sin internet",
     "tunnel_down": "Túnel {{name}} detenido",
     "tunnel_down_hint": "Sus direcciones no abren",
-    "address_taken": "Otra máquina tiene la dirección de {{name}}",
-    "address_taken_hint": "Revisa el destino de los puertos",
-    "address_outside_lan": "{{name}} cambió a una dirección fuera de la red local",
+    "address_taken": "El puerto {{name}} lleva a una dirección que ahora es de otra máquina",
+    "address_taken_hint": "El puerto sigue en la dirección anterior. Revisa a qué máquina debe llevar.",
+    "address_outside_lan": "La máquina del puerto {{name}} cambió a una dirección fuera de la red local",
     "address_outside_lan_hint": "El puerto sigue en la dirección anterior",
     "legacy_running": "{{name}} se encendió de nuevo",
     "legacy_running_hint": "Dos paneles no deben cambiar la misma red"

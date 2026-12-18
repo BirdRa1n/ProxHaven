@@ -210,19 +210,20 @@ test('machine page is read only before the takeover', async () => {
   expect(card.queryAllByRole('button')).toEqual([]);
 });
 
-test.each<[Alert['code'], string, string]>([
-  ['network.rule_missing', 'vps-demo: 8080', '/network/ports'],
-  ['network.vps_silent', 'vps-demo', '/network/vps'],
-  ['network.tunnel_down', 'tunel-web', '/network/cloudflare'],
-  ['network.address_taken', 'web-demo', '/network/ports'],
-  ['network.address_outside_lan', 'web-demo', '/network/ports'],
-  ['network.legacy_running', 'WG Manager', '/network/takeover'],
-  ['migration.issues', 'WG Manager', '/network/takeover'],
-])('alert %s leads to the right screen', async (code, subject, path) => {
+test.each<[Alert['code'], string, string, string]>([
+  ['network.rule_missing', '8443/tcp', '/network/ports', 'A porta 8443/tcp não está funcionando'],
+  ['network.vps_silent', 'vps-demo', '/network/vps', 'vps-demo não responde'],
+  ['network.tunnel_down', 'tunel-web', '/network/cloudflare', 'Túnel tunel-web parado'],
+  ['network.address_taken', '8443/tcp', '/network/ports', 'A porta 8443/tcp leva a um endereço que agora é de outra máquina'],
+  ['network.address_outside_lan', '8443/tcp', '/network/ports', 'A máquina da porta 8443/tcp mudou para um endereço fora da rede local'],
+  ['network.legacy_running', 'WG Manager', '/network/takeover', 'O WG Manager foi ligado de novo'],
+  ['migration.issues', 'WG Manager', '/network/takeover', 'na migração'],
+])('alert %s says what happened and leads to the right screen', async (code, subject, path, text) => {
   await openApp('/', { data: overview({ alerts: [{ code, subject, value: null, guest: null }] }) });
   const card = within(await screen.findByRole('region', { name: 'Avisos' }));
   const link = card.getByRole('link');
   expect(link.getAttribute('href')).toBe(path);
+  expect(link.textContent).toContain(text);
   expect(card.queryByText(/alert\./)).toBeNull();
 });
 
