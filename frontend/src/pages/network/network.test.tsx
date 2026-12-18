@@ -256,7 +256,7 @@ test('installing WireGuard in a container follows the task', async () => {
   expect(await screen.findByText('Instalando em web-demo')).toBeTruthy();
   expect(await screen.findByText('Concluído em web-demo', {}, { timeout: 4000 })).toBeTruthy();
   expect(opsOf(calls)[0]?.op).toEqual({ op: 'run_guest_task', vmid: 201, task: { task: 'install_wireguard', vps: 1 } });
-  expect(calls.filter((c) => (c.body as { op?: { op: string } })?.op?.op === 'show_task')[0]?.headers.get('x-proxhaven-background')).toBe('1');
+  expect(calls.filter((c) => (c.body as { op?: { op: string } })?.op?.op === 'show_task')[0]?.body).toEqual({ revision: null, op: { op: 'show_task', id: 't1' } });
 });
 
 test('an unknown VPS is explained', async () => {

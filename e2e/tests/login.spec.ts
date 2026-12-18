@@ -14,7 +14,7 @@ test('pede o segundo fator', async ({ page, t }) => {
   await fillLogin(page, t, 'totp');
   await page.getByLabel(t('login.code')).fill('123456');
   await page.getByRole('button', { name: t('login.verify') }).click();
-  await expect(page.getByRole('navigation')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: t('nav.label') })).toBeVisible();
 });
 
 test('conta limitada vê só o que pode', async ({ page, t }) => {
@@ -22,7 +22,7 @@ test('conta limitada vê só o que pode', async ({ page, t }) => {
   const table = page.getByRole('table');
   await expect(table.getByRole('link', { name: 'web-demo' })).toBeVisible();
   await expect(table.getByRole('link', { name: 'db-demo' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: t('nav.migration') })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: t('nav.network') })).toHaveCount(0);
   await table.getByRole('link', { name: 'web-demo' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'web-demo' })).toBeVisible();
   await expect(page.getByRole('button', { name: t('action.shutdown') })).toHaveCount(0);

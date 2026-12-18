@@ -96,9 +96,9 @@
     "vps_silent_hint": "La VPS puede estar apagada o sin internet",
     "tunnel_down": "Túnel {{name}} detenido",
     "tunnel_down_hint": "Sus direcciones no abren",
-    "address_taken": "Otra máquina tiene la dirección de {{name}}",
-    "address_taken_hint": "Revisa el destino de los puertos",
-    "address_outside_lan": "{{name}} cambió a una dirección fuera de la red local",
+    "address_taken": "El puerto {{name}} lleva a una dirección que ahora es de otra máquina",
+    "address_taken_hint": "El puerto sigue en la dirección anterior. Revisa a qué máquina debe llevar.",
+    "address_outside_lan": "La máquina del puerto {{name}} cambió a una dirección fuera de la red local",
     "address_outside_lan_hint": "El puerto sigue en la dirección anterior",
     "legacy_running": "{{name}} se encendió de nuevo",
     "legacy_running_hint": "Dos paneles no deben cambiar la misma red"
@@ -241,7 +241,7 @@
       "cloudflare_unreachable": "Cloudflare no respondió. Revisa la internet del servidor e inténtalo de nuevo.",
       "cloudflare_failed": "Cloudflare rechazó el cambio.",
       "dns_elsewhere": "Esta dirección ya apunta a otro lugar.",
-      "tunnel_in_use": "El túnel todavía tiene direcciones. Quita las direcciones antes que el túnel.",
+      "tunnel_in_use": "El túnel todavía está en uso.",
       "confirmation_mismatch": "La lista cambió después de que la viste. Revisa la lista actual y confirma de nuevo.",
       "takeover_order": "Este paso todavía no se puede hacer. Sigue los pasos en el orden de la pantalla.",
       "rollback_unavailable": "No se pudo preparar la vuelta automática en esta máquina, así que el cambio ni empezó. No se cambió nada.",
@@ -253,6 +253,17 @@
         "port_in_use": "Quién lo usa: {{detail}}",
         "dns_elsewhere": "Apunta a: {{detail}}",
         "other_tunnel": "Túnel actual: {{detail}}"
+      }
+    },
+    "reason": {
+      "network": {
+        "cloudflare_denied": {
+          "tunnels": "El token no tiene acceso a los túneles. En el sitio de Cloudflare, edita el token y agrega el permiso Cuenta > Cloudflare Tunnel > Editar."
+        },
+        "tunnel_in_use": {
+          "running": "cloudflared todavía se está ejecutando en una máquina con este túnel. Quita cloudflared de esa máquina antes.",
+          "routes": "El túnel todavía tiene direcciones. Quita las direcciones antes del túnel."
+        }
       }
     }
   },

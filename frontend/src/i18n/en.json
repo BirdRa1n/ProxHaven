@@ -96,9 +96,9 @@
     "vps_silent_hint": "The VPS may be off or offline",
     "tunnel_down": "Tunnel {{name}} is down",
     "tunnel_down_hint": "Its addresses do not open",
-    "address_taken": "Another machine has the address of {{name}}",
-    "address_taken_hint": "Check where the ports lead",
-    "address_outside_lan": "{{name}} moved to an address outside the local network",
+    "address_taken": "Port {{name}} leads to an address that now belongs to another machine",
+    "address_taken_hint": "The port stays on the previous address. Check which machine it should lead to.",
+    "address_outside_lan": "The machine behind port {{name}} moved to an address outside the local network",
     "address_outside_lan_hint": "The port stays on the previous address",
     "legacy_running": "{{name}} was started again",
     "legacy_running_hint": "Two panels should not change the same network"
@@ -241,7 +241,7 @@
       "cloudflare_unreachable": "Cloudflare did not answer. Check the server's internet connection and try again.",
       "cloudflare_failed": "Cloudflare refused the change.",
       "dns_elsewhere": "This address already points somewhere else.",
-      "tunnel_in_use": "The tunnel still has addresses. Remove the addresses before the tunnel.",
+      "tunnel_in_use": "The tunnel is still in use.",
       "confirmation_mismatch": "The list changed after you saw it. Check the current list and confirm again.",
       "takeover_order": "This step cannot be done yet. Follow the steps in the order shown.",
       "rollback_unavailable": "The automatic return could not be prepared on this machine, so the switch did not start. Nothing was changed.",
@@ -253,6 +253,17 @@
         "port_in_use": "Used by: {{detail}}",
         "dns_elsewhere": "Points to: {{detail}}",
         "other_tunnel": "Current tunnel: {{detail}}"
+      }
+    },
+    "reason": {
+      "network": {
+        "cloudflare_denied": {
+          "tunnels": "The token has no access to tunnels. On the Cloudflare site, edit the token and add the permission Account > Cloudflare Tunnel > Edit."
+        },
+        "tunnel_in_use": {
+          "running": "cloudflared is still running on a machine with this tunnel. Remove cloudflared from that machine first.",
+          "routes": "The tunnel still has addresses. Remove the addresses before the tunnel."
+        }
       }
     }
   },

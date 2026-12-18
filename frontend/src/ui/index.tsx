@@ -147,6 +147,16 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
+/**
+ * Texto que explica o detalhe de uma recusa. Um detalhe conhecido, como `running`, tem texto próprio
+ * em `errors.reason`; senão, `errors.detail` mostra o detalhe dentro de uma frase.
+ */
+function detailKey(code: string, detail: string): string | null {
+  const reason = `errors.reason.${code}.${detail}`;
+  if (/^[a-z_]+$/.test(detail) && i18next.exists(reason)) return reason;
+  return i18next.exists(`errors.detail.${code}`) ? `errors.detail.${code}` : null;
+}
+
 /** Mensagem traduzida pelo código, com o texto original do Proxmox nos detalhes. */
 export function Problem({ error, title, onRetry }: { error: unknown; title?: string; onRetry?: () => void }) {
   const t = useT();
@@ -156,8 +166,8 @@ export function Problem({ error, title, onRetry }: { error: unknown; title?: str
       {title && <div className="strong">{title}</div>}
       <div>{t(`errors.${code}`, { defaultValue: t('errors.internal') })}</div>
       {detail &&
-        (i18next.exists(`errors.detail.${code}`) ? (
-          <div className="strong">{t(`errors.detail.${code}`, { detail })}</div>
+        (detailKey(code, detail) ? (
+          <div className="strong">{t(detailKey(code, detail)!, { detail })}</div>
         ) : (
           <details>
             <summary>{t('app.details')}</summary>
