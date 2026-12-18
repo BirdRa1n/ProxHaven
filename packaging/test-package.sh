@@ -6,9 +6,14 @@ deb=$(realpath "$1")
 
 # Sem o dpkg-dev, o cargo-deb omite em silêncio as bibliotecas de que os binários precisam.
 dpkg-deb -f "$deb" Depends | grep -q libc6
+for needed in openssh-client wireguard-tools iptables ca-certificates; do
+  dpkg-deb -f "$deb" Depends | grep -qw "$needed"
+done
+dpkg-deb -f "$deb" Recommends | grep -qw iptables-persistent
 
 apt-get install -y --no-install-recommends "$deb" curl iptables systemd
 systemd-analyze verify /usr/lib/systemd/system/proxhaven-{helper,web}.service
+"$(dirname "$0")/test-helper-unit.sh" /usr/lib/systemd/system/proxhaven-helper.service
 test ! -e /etc/proxhaven/config.toml
 /usr/sbin/proxhaven-setup --help >/dev/null
 # O usuário da web não pode ler o que é do root nem mudar a configuração.
@@ -31,7 +36,17 @@ ls /var/lib/proxhaven/backups/*/proxhaven.db
 apt-get remove -y proxhaven
 test ! -e /usr/bin/proxhaven-web
 test -s /var/lib/proxhaven/proxhaven.db
+# O purge nunca apaga o WireGuard nem o WG Manager. A área de rede sai, mas as cópias da troca ficam.
+install -d -m 0700 /etc/wireguard /opt/wg-proxy-manager /var/lib/proxhaven-helper/network /var/lib/proxhaven-helper/backups
+echo '[Interface]' >/etc/wireguard/wg9.conf
+echo ficticio >/opt/wg-proxy-manager/data.db
+echo ficticio >/var/lib/proxhaven-helper/network.key
 apt-get purge -y proxhaven
 test ! -e /var/lib/proxhaven
 test ! -e /etc/proxhaven
+test -s /etc/wireguard/wg9.conf
+test -s /opt/wg-proxy-manager/data.db
+test ! -e /var/lib/proxhaven-helper/network.key
+test ! -e /var/lib/proxhaven-helper/network
+test -d /var/lib/proxhaven-helper/backups
 echo "pacote conferido"
