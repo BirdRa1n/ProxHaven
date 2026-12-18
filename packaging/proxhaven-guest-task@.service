@@ -1,6 +1,6 @@
 [Unit]
 Description=ProxHaven: tarefa em container (%i)
-Documentation=https://github.com/BirdRa1n/WG-Manager
+Documentation=https://github.com/BirdRa1n/ProxHaven
 # O resultado fica em /run/proxhaven-helper/tasks/<uuid>; a unidade não precisa continuar listada.
 CollectMode=inactive-or-failed
 

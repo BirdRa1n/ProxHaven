@@ -1,6 +1,6 @@
 [Unit]
 Description=ProxHaven: serviço root da rede
-Documentation=https://github.com/BirdRa1n/WG-Manager
+Documentation=https://github.com/BirdRa1n/ProxHaven
 After=pve-cluster.service netfilter-persistent.service network-online.target
 Wants=network-online.target
 

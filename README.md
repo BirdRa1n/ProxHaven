@@ -69,7 +69,7 @@ Com o WG Manager instalado, a área de rede é só leitura até a troca, na tela
 
 ## WG Manager
 
-A partir da entrega 2, o ProxHaven assume o que o WG Manager fazia, pela tela de troca. O WG Manager fica parado, mas instalado, e pode ser religado pelo painel por 30 dias. O código dele continua na branch [`feature/v2-redesign`](https://github.com/BirdRa1n/WG-Manager/tree/feature/v2-redesign).
+A partir da entrega 2, o ProxHaven assume o que o WG Manager fazia, pela tela de troca. O WG Manager fica parado, mas instalado, e pode ser religado pelo painel por 30 dias. O código dele continua na branch [`feature/v2-redesign`](https://github.com/BirdRa1n/ProxHaven/tree/feature/v2-redesign).
 
 ## Desenvolvimento
 
