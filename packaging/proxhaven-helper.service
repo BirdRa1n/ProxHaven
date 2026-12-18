@@ -1,24 +1,49 @@
 [Unit]
-Description=ProxHaven: leitura de dados do sistema
+Description=ProxHaven: serviço root da rede
 Documentation=https://github.com/BirdRa1n/WG-Manager
-After=pve-cluster.service
+After=pve-cluster.service netfilter-persistent.service network-online.target
+Wants=network-online.target
 
 [Service]
 ExecStart=/usr/libexec/proxhaven-helper
 Environment=PROXHAVEN_USER=proxhaven
-# Root, mas sem os poderes de root: só o que o iptables-save exige. CAP_NET_RAW é para o modo legado.
+Environment=PROXHAVEN_STATE_DIR=/var/lib/proxhaven-helper
+Environment=PROXHAVEN_RUN_DIR=/run/proxhaven-helper
+Environment=PROXHAVEN_PVE_DIR=/etc/pve
+Environment=PROXHAVEN_SSH=/usr/bin/ssh
+# Root, mas só com o que a rede exige: CAP_NET_ADMIN para iptables, ip e wg; CAP_NET_RAW para o iptables no modo antigo.
 User=root
 Group=proxhaven
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
-RuntimeDirectory=proxhaven
-RuntimeDirectoryMode=0750
 UMask=0077
 Restart=on-failure
 RestartSec=5
 
+# /run/proxhaven guarda o socket da parte web (grupo proxhaven). /run/proxhaven-helper guarda as tarefas dos
+# containers, a volta automática da troca e as chaves SSH em uso. Ele sobrevive à parada do serviço porque a
+# volta automática e as tarefas continuam valendo se o helper reiniciar.
+RuntimeDirectory=proxhaven proxhaven-helper
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+# Banco de rede, chave mestra e cópias de segurança. Só o root lê.
+StateDirectory=proxhaven-helper
+StateDirectoryMode=0700
+# O iptables no modo antigo trava /run/xtables.lock, que precisa existir para ser liberado abaixo. O "+" roda só
+# este touch fora da proteção.
+ExecStartPre=+/usr/bin/touch /run/xtables.lock
+# O modo acima vale para as duas pastas de /run; a do helper não deve ser listável pelo grupo.
+ExecStartPre=/usr/bin/chmod 0700 /run/proxhaven-helper
+
 NoNewPrivileges=yes
 ProtectSystem=strict
 ReadOnlyPaths=-/etc/pve -/opt/wg-proxy-manager
+# Aberturas de escrita, cada uma pelo motivo indicado:
+# - /etc/wireguard: configurações dos túneis do servidor (0600), com cópia ao lado antes de mudar;
+# - /etc/iptables: regras gravadas para valerem depois de reiniciar (iptables-persistent);
+# - /etc/sysctl.d: liga o ip_forward de forma permanente;
+# - /proc/sys/net/ipv4/ip_forward: liga o ip_forward agora; o resto de /proc/sys continua só leitura;
+# - /run/xtables.lock: trava do iptables no modo antigo, compartilhada com os outros programas.
+ReadWritePaths=-/etc/wireguard -/etc/iptables -/etc/sysctl.d /proc/sys/net/ipv4/ip_forward -/run/xtables.lock
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
@@ -29,6 +54,9 @@ ProtectKernelLogs=yes
 ProtectKernelModules=yes
 ProtectKernelTunables=yes
 ProtectProc=invisible
+# AF_UNIX: socket da parte web e systemctl (wg-quick@, proxhaven-rollback, proxhaven-guest-task@ e
+# wg-proxy-manager), que fala com o systemd pelo socket dele. AF_NETLINK: ip, wg e iptables.
+# AF_INET e AF_INET6: ssh para as VPS, API do Proxmox e teste de porta pelo endereço público.
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 RestrictNamespaces=yes
 RestrictRealtime=yes
@@ -36,6 +64,8 @@ RestrictSUIDSGID=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
 SystemCallArchitectures=native
+# Basta para bash, iptables, wg, ssh e systemctl. As unidades que o helper inicia pelo systemctl e pelo
+# systemd-run não herdam nada desta proteção.
 SystemCallFilter=@system-service
 
 [Install]
