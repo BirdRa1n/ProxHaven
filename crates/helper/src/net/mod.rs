@@ -2,6 +2,8 @@
 //!
 //! As alterações passam uma de cada vez. Cada uma confere a revisão, age nas máquinas e só então grava.
 
+mod cloudflare;
+mod guests;
 mod import;
 mod machines;
 mod ports;
@@ -94,6 +96,8 @@ pub struct Net {
     queue: tokio::sync::Mutex<()>,
     legacy_db: PathBuf,
     state_dir: PathBuf,
+    run_dir: PathBuf,
+    cf_base: url::Url,
     live: Mutex<Live>,
     handshake_wait: Duration,
 }
@@ -110,6 +114,8 @@ impl Net {
             queue: tokio::sync::Mutex::new(()),
             legacy_db,
             state_dir: state_dir.to_owned(),
+            run_dir: state_dir.join("run"),
+            cf_base: cloudflare_url::official_url(),
             live: Mutex::default(),
             handshake_wait: Duration::from_secs(30),
         }))
@@ -119,6 +125,20 @@ impl Net {
     pub fn with_handshake_wait(self: Arc<Self>, wait: Duration) -> Arc<Self> {
         let mut net = Arc::try_unwrap(self).unwrap_or_else(|_| panic!("ainda em uso"));
         net.handshake_wait = wait;
+        Arc::new(net)
+    }
+
+    /// Pasta das tarefas dos containers e da volta automática.
+    pub fn with_run_dir(self: Arc<Self>, dir: PathBuf) -> Arc<Self> {
+        let mut net = Arc::try_unwrap(self).unwrap_or_else(|_| panic!("ainda em uso"));
+        net.run_dir = dir;
+        Arc::new(net)
+    }
+
+    /// Endereço da API do Cloudflare. Os testes usam um simulado.
+    pub fn with_cloudflare(self: Arc<Self>, base: url::Url) -> Arc<Self> {
+        let mut net = Arc::try_unwrap(self).unwrap_or_else(|_| panic!("ainda em uso"));
+        net.cf_base = base;
         Arc::new(net)
     }
 
@@ -137,7 +157,7 @@ impl Net {
                 self.refresh_soon();
                 return self.reply();
             }
-            NetOp::ShowTask { .. } => return Err(Refusal::new(NetErrorCode::NotFound)),
+            NetOp::ShowTask { id } => return Ok(NetReply::Task { task: self.show_task(&id)? }),
             _ => {}
         }
         let _turn = self.queue.lock().await;
@@ -178,6 +198,18 @@ impl Net {
             }
             NetOp::RemovePeer { vps, key } => self.remove_peer(expected, vps, key).await?,
             NetOp::RotateKeys { id } => self.rotate_keys(expected, id).await?,
+            NetOp::RunGuestTask { vmid, task } => {
+                return Ok(NetReply::Task { task: self.run_guest_task(expected, vmid, task).await? });
+            }
+            NetOp::AddAccount { name, account, token } => self.add_account(expected, name, account, token).await?,
+            NetOp::RemoveAccount { id } => self.remove_account(expected, id)?,
+            NetOp::CreateTunnel { account, name, vmid } => self.create_tunnel(expected, account, name, vmid).await?,
+            NetOp::AdoptTunnel { account, tunnel, place } => {
+                self.adopt_tunnel(expected, account, tunnel, place).await?
+            }
+            NetOp::RemoveTunnel { id } => self.remove_tunnel(expected, id).await?,
+            NetOp::SaveRoute { route } => self.save_route(expected, route).await?,
+            NetOp::RemoveRoute { tunnel, host } => self.remove_route(expected, tunnel, host).await?,
             NetOp::Inspect => self.inspect(expected).await?,
             NetOp::Decide { finding, choice } => self.decide(expected, &finding, choice)?,
             NetOp::BackUp => self.back_up(expected).await?,
@@ -188,7 +220,7 @@ impl Net {
             NetOp::UndoTakeover => self.undo_takeover(expected).await?,
             NetOp::RemoveLeftovers { findings } => self.remove_leftovers(expected, findings).await?,
             NetOp::CleanUp => self.clean_up(expected).await?,
-            _ => return Err(Refusal::with(NetErrorCode::Failed, "not_available")),
+            NetOp::Show | NetOp::ShowTask { .. } => {}
         }
         self.reply()
     }
@@ -270,6 +302,12 @@ impl Net {
 /// Nome da operação como no contrato, por exemplo `save_forward`.
 fn op_name(op: &NetOp) -> String {
     serde_json::to_value(op).ok().and_then(|v| v.get("op")?.as_str().map(Into::into)).unwrap_or_default()
+}
+
+mod cloudflare_url {
+    pub fn official_url() -> url::Url {
+        url::Url::parse(::cloudflare::OFFICIAL_URL).unwrap_or_else(|_| unreachable!())
+    }
 }
 
 /// Lê as cadeias de quem manda na máquina agora: as nossas, ou as do WG Manager antes da troca.

@@ -44,6 +44,7 @@ x25519-dalek = { version = "2", features = ["static_secrets", "zeroize"] }
 zeroize = "1.8"
 
 cf-mock = { path = "crates/cf-mock" }
+cloudflare = { path = "crates/cloudflare" }
 helper = { path = "crates/helper" }
 legacy = { path = "crates/legacy" }
 network = { path = "crates/network" }

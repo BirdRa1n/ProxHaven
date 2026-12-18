@@ -28,6 +28,7 @@ impl Net {
             self.refresh_vps(vps, &peers, &forwards).await;
         }
         self.refresh_host(&all_vps, &forwards).await;
+        self.refresh_cloudflare().await;
     }
 
     async fn refresh_vps(&self, vps: &Stored<Vps>, peers: &[Stored<Peer>], forwards: &[Stored<Forward>]) {

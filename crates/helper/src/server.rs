@@ -33,7 +33,7 @@ pub async fn serve(listener: UnixListener, config: Config) -> io::Result<()> {
         pve_dir: config.pve_dir.clone(),
     });
     let net = match Net::open(&config.state_dir, config.legacy_db.clone(), machines) {
-        Ok(net) => Some(net),
+        Ok(net) => Some(net.with_run_dir(config.run_dir.clone())),
         Err(error) => {
             // O resto do serviço continua; a área de rede responde com erro até o problema ser resolvido.
             tracing::error!(%error, "área de rede indisponível");

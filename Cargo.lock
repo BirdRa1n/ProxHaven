@@ -674,6 +674,8 @@ version = "0.1.0"
 dependencies = [
  "aws-lc-rs",
  "base64 0.22.1",
+ "cf-mock",
+ "cloudflare",
  "ipnet",
  "legacy",
  "network",
