@@ -2,9 +2,11 @@
 //!
 //! As alterações passam uma de cada vez. Cada uma confere a revisão, age nas máquinas e só então grava.
 
+mod import;
 mod machines;
 mod ports;
 mod refresh;
+mod takeover;
 mod view;
 mod vps;
 
@@ -91,6 +93,7 @@ pub struct Net {
     machines: Arc<dyn Machines>,
     queue: tokio::sync::Mutex<()>,
     legacy_db: PathBuf,
+    state_dir: PathBuf,
     live: Mutex<Live>,
     handshake_wait: Duration,
 }
@@ -106,6 +109,7 @@ impl Net {
             machines,
             queue: tokio::sync::Mutex::new(()),
             legacy_db,
+            state_dir: state_dir.to_owned(),
             live: Mutex::default(),
             handshake_wait: Duration::from_secs(30),
         }))
@@ -129,6 +133,7 @@ impl Net {
     pub async fn handle(self: &Arc<Self>, user: &str, request: NetworkRequest) -> Outcome<NetReply> {
         match request.op {
             NetOp::Show => {
+                self.expire()?;
                 self.refresh_soon();
                 return self.reply();
             }
@@ -173,6 +178,16 @@ impl Net {
             }
             NetOp::RemovePeer { vps, key } => self.remove_peer(expected, vps, key).await?,
             NetOp::RotateKeys { id } => self.rotate_keys(expected, id).await?,
+            NetOp::Inspect => self.inspect(expected).await?,
+            NetOp::Decide { finding, choice } => self.decide(expected, &finding, choice)?,
+            NetOp::BackUp => self.back_up(expected).await?,
+            NetOp::StopLegacy => self.stop_legacy(expected).await?,
+            NetOp::Take { place } => self.take(expected, place).await?,
+            NetOp::Keep { place } => self.keep(expected, place).await?,
+            NetOp::GiveBack { place } => self.give_back(expected, place).await?,
+            NetOp::UndoTakeover => self.undo_takeover(expected).await?,
+            NetOp::RemoveLeftovers { findings } => self.remove_leftovers(expected, findings).await?,
+            NetOp::CleanUp => self.clean_up(expected).await?,
             _ => return Err(Refusal::with(NetErrorCode::Failed, "not_available")),
         }
         self.reply()
@@ -212,6 +227,14 @@ impl Net {
         let mut live = self.live();
         live.refreshing = false;
         live.refreshed_at = Some(Instant::now());
+    }
+
+    fn work_dir(&self) -> &Path {
+        &self.state_dir
+    }
+
+    fn backup_dir(&self) -> PathBuf {
+        self.state_dir.join("backups")
     }
 
     fn editable(&self) -> Outcome<()> {

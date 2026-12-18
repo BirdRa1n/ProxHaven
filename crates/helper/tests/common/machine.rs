@@ -38,6 +38,10 @@ pub fn restore(save: &str, input: &str) -> Result<String, String> {
             if !lines[start..end].iter().any(|l| l.starts_with(&format!(":{chain} "))) {
                 lines.insert(start + 1, line.into());
             }
+        } else if let Some(chain) = line.strip_prefix("-X ") {
+            let at =
+                (start..end).find(|i| lines[*i].starts_with(&format!(":{chain} "))).ok_or(format!("-X {chain}"))?;
+            lines.remove(at);
         } else if let Some(chain) = line.strip_prefix("-F ") {
             let prefix = format!("-A {chain} ");
             let mut i = start;
@@ -87,6 +91,11 @@ pub struct Fake {
     pub live_wireguard: bool,
     /// Com `live_wireguard`, nenhum participante faz contato.
     pub no_handshake: bool,
+    /// Volta automática agendada.
+    pub armed: bool,
+    /// A volta automática já aconteceu (o prazo passou).
+    pub fired: bool,
+    pub legacy_active: bool,
 }
 
 /// Valor de uma linha `Nome = valor` do bloco de interface.
@@ -170,7 +179,31 @@ impl FakeMachine {
                 f.persisted += 1;
                 ok("saved\n")
             }
-            Script::Legacy(_) => ok("inactive\n"),
+            Script::Legacy(action) => {
+                use helper::run::LegacyAction;
+                match action {
+                    LegacyAction::Stop => f.legacy_active = false,
+                    LegacyAction::Start => f.legacy_active = true,
+                    LegacyAction::Status => {}
+                }
+                ok(if f.legacy_active { "active\n" } else { "inactive\n" })
+            }
+            Script::Arm { .. } => {
+                f.armed = true;
+                ok("")
+            }
+            Script::Disarm => {
+                let armed = std::mem::take(&mut f.armed) && !f.fired;
+                ok(if armed { "disarmed\n" } else { "fired\n" })
+            }
+            Script::Rollback => {
+                f.armed = false;
+                let snapshot = network::Snapshot::parse(&f.rules);
+                let owner = snapshot.has_legacy().then_some(network::Owner::Legacy);
+                f.rules = restore(&f.rules, &network::hooks_input(&snapshot, owner)).expect("volta");
+                ok("")
+            }
+            Script::Backup => ok(&format!("#pxh:b\n#pxh:b rules\n{}#pxh:b end\n", f.rules)),
             Script::ReadWireguard(name) => match f.confs.get(name.as_str()) {
                 Some(conf) => ok(conf),
                 None => Err(RunError::Failed(Output { code: 1, stdout: String::new(), stderr: "sem arquivo".into() })),
@@ -211,6 +244,8 @@ pub struct FakeMachines {
     pub vps: Arc<Mutex<HashMap<String, FakeMachine>>>,
     pub guests: Arc<Mutex<HashMap<u32, String>>>,
     pub reach: Arc<Mutex<Option<Reach>>>,
+    /// As portas deixam de responder quando a VPS passa às cadeias do ProxHaven.
+    pub break_on_swap: Arc<Mutex<bool>>,
 }
 
 impl FakeMachines {
@@ -231,7 +266,9 @@ impl Machines for FakeMachines {
     }
 
     fn reach<'a>(&'a self, _host: &'a Hostname, _port: PortNumber) -> Probe<'a> {
-        let reach = self.reach.lock().unwrap().unwrap_or(Reach::Open);
+        let swapped = self.vps.lock().unwrap().values().any(|m| m.rules().contains("-A PREROUTING -j PXH-PRE"));
+        let broken = *self.break_on_swap.lock().unwrap() && swapped;
+        let reach = if broken { Reach::Closed } else { self.reach.lock().unwrap().unwrap_or(Reach::Open) };
         Box::pin(async move { reach })
     }
 
