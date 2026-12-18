@@ -473,6 +473,10 @@ impl View<'_> {
         Ok(sealed.map(|sealed| self.vault.open_sealed(&of.owner(), &sealed)).transpose()?)
     }
 
+    pub fn revision(&self) -> Result<u64> {
+        Ok(revision(self.db)?)
+    }
+
     /// Id que o próximo [`Tx::add`] sem id receberia. Serve para gerar as regras antes de gravar.
     pub fn next_id<E: Entity>(&self) -> Result<i64> {
         let sql = "SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name = ?1), 0) + 1";

@@ -45,6 +45,10 @@ pub async fn start_with(legacy: Option<&str>) -> Fixture {
         legacy_db: root.join("legacy.db"),
         nat_command: vec!["/bin/echo".into(), NAT.into()],
         work_dir: root.join("work"),
+        state_dir: root.join("state"),
+        run_dir: root.join("run"),
+        pve_dir: root.join("pve"),
+        ssh: "/usr/bin/false".into(),
     };
     let listener = helper::bind(&helper).unwrap();
     tokio::spawn(helper::serve(listener, helper));

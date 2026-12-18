@@ -1,4 +1,5 @@
 #![allow(dead_code)]
+pub mod machine;
 
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
@@ -32,6 +33,10 @@ pub async fn start(change: impl FnOnce(&mut Config)) -> Fixture {
         legacy_db: dir.path().join("data.db"),
         nat_command: vec!["/usr/bin/true".into()],
         work_dir,
+        state_dir: dir.path().join("state"),
+        run_dir: dir.path().join("run"),
+        pve_dir: dir.path().join("pve"),
+        ssh: "/usr/bin/false".into(),
     };
     change(&mut config);
     let listener = helper::bind(&config).unwrap();

@@ -1,6 +1,7 @@
 use std::io;
 use std::path::Path;
 use std::process::Stdio;
+use std::sync::Arc;
 use std::time::Duration;
 
 use legacy::{LegacyData, LegacyError};
@@ -12,15 +13,26 @@ use tokio::process::Command;
 use tokio::time::timeout;
 
 use crate::Config;
+use crate::net::Net;
 
 const NAT_TIMEOUT: Duration = Duration::from_secs(10);
 
-pub async fn handle(request: Request, config: &Config) -> Response {
+pub async fn handle(request: Request, config: &Config, net: Option<&Arc<Net>>) -> Response {
     let result = match request {
         Request::Status => Ok(Response::Status { version: env!("CARGO_PKG_VERSION").into() }),
         Request::ProxmoxCertificate => certificate(config).map(|leaf_der| Response::Certificate { leaf_der }),
         Request::LegacySnapshot { auth } => legacy_snapshot(auth, config).await.map(Response::Legacy),
-        Request::Network { auth, .. } => require_admin(auth, config).await.and(Err(HelperError::Internal)),
+        Request::Network { auth, request } => {
+            let user = auth.userid.clone();
+            if let Err(code) = require_admin(auth, config).await {
+                return Response::Error { code };
+            }
+            let Some(net) = net else { return Response::Error { code: HelperError::Internal } };
+            return match net.handle(&user, request).await {
+                Ok(reply) => Response::Network(reply),
+                Err(refusal) => Response::NetworkRefused { code: refusal.code, detail: refusal.detail },
+            };
+        }
     };
     result.unwrap_or_else(|code| Response::Error { code })
 }

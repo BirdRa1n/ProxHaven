@@ -31,6 +31,10 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             .map(Into::into)
             .collect(),
         work_dir: env::temp_dir(),
+        state_dir: var("PROXHAVEN_STATE_DIR", "/var/lib/proxhaven-helper").into(),
+        run_dir: var("PROXHAVEN_RUN_DIR", "/run/proxhaven-helper").into(),
+        pve_dir: var("PROXHAVEN_PVE_DIR", "/etc/pve").into(),
+        ssh: var("PROXHAVEN_SSH", "/usr/bin/ssh").into(),
     };
     let listener = helper::bind(&config)?;
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "proxhaven-helper pronto");

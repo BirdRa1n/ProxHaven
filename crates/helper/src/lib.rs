@@ -1,5 +1,6 @@
 //! Serviço root do ProxHaven, com operações fechadas.
 
+pub mod net;
 mod ops;
 pub mod run;
 mod server;
@@ -10,7 +11,7 @@ use std::path::PathBuf;
 
 use url::Url;
 
-pub use server::{bind, serve};
+pub use server::{bind, serve, serve_with};
 
 /// Configuração definida pela unidade do systemd. Nada daqui pode ser mudado por um pedido.
 #[derive(Debug, Clone)]
@@ -26,4 +27,11 @@ pub struct Config {
     pub nat_command: Vec<String>,
     /// Pasta privada para a cópia temporária do banco.
     pub work_dir: PathBuf,
+    /// Banco de rede e chave mestra.
+    pub state_dir: PathBuf,
+    /// Arquivos de execução: tarefas, volta automática, SSH.
+    pub run_dir: PathBuf,
+    /// Configuração do Proxmox, normalmente `/etc/pve`.
+    pub pve_dir: PathBuf,
+    pub ssh: PathBuf,
 }
