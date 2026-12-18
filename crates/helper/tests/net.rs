@@ -362,3 +362,16 @@ async fn a_port_follows_its_guest_to_a_new_address_after_two_readings() {
     lab.net.tick().await;
     assert!(lab.net.view().unwrap().issues.contains(&NetIssue::AddressTaken { forward: 1, vmid: None }));
 }
+
+#[test]
+fn the_run_folder_is_closed_to_everyone_else() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let run = dir.path().join("run");
+    std::fs::create_dir(&run).unwrap();
+    std::fs::set_permissions(&run, std::fs::Permissions::from_mode(0o750)).unwrap();
+    let machines = Arc::new(FakeMachines::default());
+    let _net =
+        Net::open(&dir.path().join("state"), dir.path().join("absent.db"), machines).unwrap().with_run_dir(run.clone());
+    assert_eq!(std::fs::metadata(&run).unwrap().permissions().mode() & 0o777, 0o700);
+}

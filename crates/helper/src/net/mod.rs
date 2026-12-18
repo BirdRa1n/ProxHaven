@@ -133,6 +133,15 @@ impl Net {
 
     /// Pasta das tarefas dos containers e da volta automática.
     pub fn with_run_dir(self: Arc<Self>, dir: PathBuf) -> Arc<Self> {
+        // O systemd aplica o modo de RuntimeDirectory a cada início; aqui ela fica só do root.
+        {
+            use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+            let made = std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir);
+            let closed = made.and_then(|()| std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)));
+            if let Err(error) = closed {
+                tracing::error!(%error, "não foi possível fechar a pasta de execução");
+            }
+        }
         let mut net = Arc::try_unwrap(self).unwrap_or_else(|_| panic!("ainda em uso"));
         net.run_dir = dir;
         Arc::new(net)
