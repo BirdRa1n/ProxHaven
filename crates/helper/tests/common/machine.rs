@@ -275,6 +275,10 @@ impl Machines for FakeMachines {
     fn guest_conf(&self, vmid: u32) -> Option<String> {
         self.guests.lock().unwrap().get(&vmid).cloned()
     }
+
+    fn guest_confs(&self) -> Vec<(u32, String)> {
+        self.guests.lock().unwrap().iter().map(|(k, v)| (*k, v.clone())).collect()
+    }
 }
 
 /// Entrada por SSH: confere a identidade antes de rodar qualquer coisa.

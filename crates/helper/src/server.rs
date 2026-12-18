@@ -14,6 +14,8 @@ use crate::{Config, ops};
 const READ_TIMEOUT: Duration = Duration::from_secs(5);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_CONNECTIONS: usize = 16;
+/// Intervalo do trabalho periódico da área de rede.
+const TICK: Duration = Duration::from_secs(30);
 
 /// Cria o socket com acesso só para o dono e o grupo do serviço.
 pub fn bind(config: &Config) -> io::Result<UnixListener> {
@@ -40,6 +42,16 @@ pub async fn serve(listener: UnixListener, config: Config) -> io::Result<()> {
             None
         }
     };
+    if let Some(net) = net.clone() {
+        tokio::spawn(async move {
+            let mut every = tokio::time::interval(TICK);
+            every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                every.tick().await;
+                net.tick().await;
+            }
+        });
+    }
     serve_with(listener, config, net).await
 }
 

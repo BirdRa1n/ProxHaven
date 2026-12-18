@@ -3,6 +3,7 @@
 //! As alterações passam uma de cada vez. Cada uma confere a revisão, age nas máquinas e só então grava.
 
 mod cloudflare;
+mod follow;
 mod guests;
 mod import;
 mod machines;
@@ -87,6 +88,8 @@ struct Live {
     refreshing: bool,
     /// Avisos sobre portas que seguem o endereço de uma máquina, por id da porta.
     follow: HashMap<i64, NetIssue>,
+    /// Endereço novo visto uma vez, à espera da segunda leitura.
+    pending: HashMap<i64, std::net::Ipv4Addr>,
     legacy_running: bool,
 }
 

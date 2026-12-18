@@ -330,3 +330,35 @@ async fn the_socket_answers_for_administrators_only() {
     let answer = fixture.client.call(stale).await.unwrap();
     assert_eq!(answer, Response::NetworkRefused { code: NetErrorCode::Stale, detail: None });
 }
+
+#[tokio::test]
+async fn a_port_follows_its_guest_to_a_new_address_after_two_readings() {
+    let lab = lab();
+    lab.machines
+        .guests
+        .lock()
+        .unwrap()
+        .insert(109, "net0: name=eth0,bridge=vmbr0,hwaddr=BC:24:11:00:01:09,ip=dhcp\n".into());
+    lab.machines.host.with(|f| f.neighbors = "192.168.1.141 dev vmbr0 lladdr bc:24:11:00:01:09 REACHABLE\n".into());
+    let mut forward = input(&lab, 7777, Protocol::Tcp, Target::Guest { vmid: 109 });
+    forward.path = Some(Path::Host);
+    lab.save(forward).await.unwrap();
+    assert!(lab.machines.host.rules().contains("--to-destination 192.168.1.141:7777"));
+
+    lab.machines.host.with(|f| f.neighbors = "192.168.1.145 dev vmbr0 lladdr bc:24:11:00:01:09 REACHABLE\n".into());
+    lab.net.tick().await;
+    assert_eq!(
+        lab.net.view().unwrap().forwards[0].address,
+        "192.168.1.141".parse::<std::net::Ipv4Addr>().unwrap(),
+        "uma leitura não basta"
+    );
+    lab.net.tick().await;
+    assert_eq!(lab.net.view().unwrap().forwards[0].address, "192.168.1.145".parse::<std::net::Ipv4Addr>().unwrap());
+    let host = lab.machines.host.rules();
+    assert!(host.contains("--to-destination 192.168.1.145:7777") && !host.contains("192.168.1.141"), "{host}");
+
+    // Outro aparelho no endereço, e a máquina sumida: só avisa.
+    lab.machines.host.with(|f| f.neighbors = "192.168.1.145 dev vmbr0 lladdr aa:bb:cc:00:00:01 REACHABLE\n".into());
+    lab.net.tick().await;
+    assert!(lab.net.view().unwrap().issues.contains(&NetIssue::AddressTaken { forward: 1, vmid: None }));
+}

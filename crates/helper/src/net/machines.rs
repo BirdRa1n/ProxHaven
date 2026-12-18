@@ -34,6 +34,8 @@ pub trait Machines: Send + Sync {
     fn reach<'a>(&'a self, host: &'a Hostname, port: PortNumber) -> Probe<'a>;
     /// Configuração do Proxmox de um container ou VM.
     fn guest_conf(&self, vmid: u32) -> Option<String>;
+    /// Configuração de todas as máquinas deste servidor.
+    fn guest_confs(&self) -> Vec<(u32, String)>;
 }
 
 /// As máquinas de verdade.
@@ -76,5 +78,23 @@ impl Machines for System {
         ["lxc", "qemu-server"]
             .iter()
             .find_map(|kind| std::fs::read_to_string(self.pve_dir.join(kind).join(format!("{vmid}.conf"))).ok())
+    }
+
+    fn guest_confs(&self) -> Vec<(u32, String)> {
+        let mut found = Vec::new();
+        for kind in ["lxc", "qemu-server"] {
+            let Ok(entries) = std::fs::read_dir(self.pve_dir.join(kind)) else { continue };
+            for entry in entries.flatten() {
+                let name = entry.file_name();
+                let Some(vmid) = name.to_str().and_then(|n| n.strip_suffix(".conf")).and_then(|n| n.parse().ok())
+                else {
+                    continue;
+                };
+                if let Ok(text) = std::fs::read_to_string(entry.path()) {
+                    found.push((vmid, text));
+                }
+            }
+        }
+        found
     }
 }
