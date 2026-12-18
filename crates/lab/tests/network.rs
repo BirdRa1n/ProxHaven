@@ -107,7 +107,7 @@ async fn arm_rolls_back_by_itself_and_disarm_cancels() {
     lab.run("vps", Script::Arm { seconds: 60 }).await.expect("Arm");
     let disarm = lab.run("vps", Script::Disarm).await.expect("Disarm");
     assert!(disarmed(&disarm), "{disarm:?}");
-    assert!(lab.try_sh("vps", "systemctl is-active --quiet proxhaven-rollback.timer").is_err());
+    assert!(lab.try_sh("vps", "systemctl is-active --quiet proxhaven-rollback.service").is_err());
     tokio::time::sleep(Duration::from_secs(3)).await;
     assert_eq!(owner(&lab), Some(Owner::ProxHaven), "cancelada, a volta não acontece");
 }

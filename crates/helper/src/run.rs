@@ -277,36 +277,49 @@ back nat POSTROUTING WGM-POST PXH-POST
     };
 }
 
+// Um serviço que espera o prazo e então volta. Um timer com serviço temporário não serve: o
+// systemd pode descartar o serviço quando o timer termina, antes de iniciá-lo.
 const ARM: &str = concat!(
     r#"
 command -v systemd-run >/dev/null
 mkdir -p "$rundir"
 chmod 700 "$rundir"
-{ printf '#!/bin/bash\n'; cat <<'PXH_ROLLBACK'
+rm -f "$rundir/rollback.fired"
+{ printf '#!/bin/bash\nsleep %s\ntouch %q\n' "$seconds" "$rundir/rollback.fired"; cat <<'PXH_ROLLBACK'
 "#,
     ROLLBACK_BODY!(),
     r#"PXH_ROLLBACK
 } > "$rundir/rollback.sh"
 systemctl stop proxhaven-rollback.timer proxhaven-rollback.service 2>/dev/null || true
 systemctl reset-failed proxhaven-rollback.timer proxhaven-rollback.service 2>/dev/null || true
-systemd-run --quiet --unit=proxhaven-rollback --on-active="${seconds}s" --timer-property=AccuracySec=1s \
-  --description='ProxHaven: volta automática' /bin/bash "$rundir/rollback.sh"
-systemctl is-active --quiet proxhaven-rollback.timer
+systemd-run --quiet --unit=proxhaven-rollback --description='ProxHaven: volta automática' \
+  /bin/bash "$rundir/rollback.sh"
+systemctl is-active --quiet proxhaven-rollback.service
 "#
 );
 
-const DISARM: &str = r#"
-if systemctl is-active --quiet proxhaven-rollback.timer; then
-  systemctl stop proxhaven-rollback.timer
+// "disarmed" só se o serviço ainda esperava. Se a volta já começou, termina o que ela começou.
+const DISARM: &str = concat!(
+    r#"
+active=
+if systemctl is-active --quiet proxhaven-rollback.service; then active=1; fi
+systemctl stop proxhaven-rollback.service 2>/dev/null || true
+if [ -n "$active" ] && [ ! -e "$rundir/rollback.fired" ]; then
   echo disarmed
-else
-  echo fired
+  exit 0
 fi
-"#;
+if [ -e "$rundir/rollback.fired" ]; then
+"#,
+    ROLLBACK_BODY!(),
+    r#"
+fi
+echo fired
+"#
+);
 
 const ROLLBACK: &str = concat!(
     r#"
-systemctl stop proxhaven-rollback.timer 2>/dev/null || true
+systemctl stop proxhaven-rollback.timer proxhaven-rollback.service 2>/dev/null || true
 "#,
     ROLLBACK_BODY!()
 );

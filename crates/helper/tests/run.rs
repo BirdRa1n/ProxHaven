@@ -463,22 +463,40 @@ async fn rollback_hands_traffic_back_before_leaving() {
 #[tokio::test]
 async fn arming_schedules_the_same_rollback_on_the_machine() {
     let host = firewall(OURS, LEGACY_CHAINS);
-    host.run(Script::Arm { seconds: 120 }).await.unwrap();
+    host.run(Script::Arm { seconds: 1 }).await.unwrap();
     let done = calls(&host);
-    assert!(done.contains("--unit=proxhaven-rollback --on-active=120s"), "{done}");
+    assert!(done.contains("systemd-run --quiet --unit=proxhaven-rollback"), "{done}");
+    assert!(!done.contains("--on-active"), "um serviço que espera, sem timer: {done}");
     let script = host.path("run/rollback.sh");
+    assert!(read(script.clone()).contains("sleep 1\n"));
     assert_eq!(fs::metadata(host.path("run")).unwrap().permissions().mode() & 0o777, 0o700);
-    let status = Command::new("/bin/bash")
-        .arg(&script)
-        .env("PATH", format!("{}:/usr/bin:/bin", host.path("bin").display()))
-        .status()
-        .unwrap();
-    assert!(status.success());
-    assert!(read(host.path("hooks")).starts_with("nat POSTROUTING WGM-POST"), "o agendado faz a mesma volta");
+    assert!(disarmed(&host.run(Script::Disarm).await.unwrap()), "cancelada enquanto esperava");
 
-    assert!(disarmed(&host.run(Script::Disarm).await.unwrap()));
+    let run_scheduled = || {
+        Command::new("/bin/bash")
+            .arg(&script)
+            .env("PATH", format!("{}:/usr/bin:/bin", host.path("bin").display()))
+            .status()
+            .unwrap()
+    };
+    assert!(run_scheduled().success());
+    assert!(read(host.path("hooks")).starts_with("nat POSTROUTING WGM-POST"), "o agendado faz a mesma volta");
+    assert!(!disarmed(&host.run(Script::Disarm).await.unwrap()), "a volta já tinha começado");
+
+    // Sem o serviço esperando (a máquina reiniciou, por exemplo), nunca diz que cancelou.
+    host.run(Script::Arm { seconds: 1 }).await.unwrap();
     fs::remove_file(host.path("armed")).unwrap();
-    assert!(!disarmed(&host.run(Script::Disarm).await.unwrap()), "já tinha acontecido");
+    assert!(!disarmed(&host.run(Script::Disarm).await.unwrap()));
+}
+
+#[tokio::test]
+async fn disarming_after_the_rollback_started_finishes_it() {
+    let host = firewall(OURS, LEGACY_CHAINS);
+    host.run(Script::Arm { seconds: 1 }).await.unwrap();
+    // A volta começou e foi interrompida antes de religar os ganchos.
+    fs::write(host.path("run/rollback.fired"), "").unwrap();
+    assert!(!disarmed(&host.run(Script::Disarm).await.unwrap()));
+    assert!(read(host.path("hooks")).starts_with("nat POSTROUTING WGM-POST"), "terminou a volta");
 }
 
 #[tokio::test]
