@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Testa as tarefas dentro de containers com pct, systemctl e apt-get simulados. Não precisa de root.
 # O "container" é a pasta $root/ct: o pct falso troca os caminhos do script recebido por caminhos dela.
-set -uo pipefail
 # As condições de check ficam entre aspas simples e só são avaliadas lá dentro.
 # shellcheck disable=SC2016,SC2034,SC2317,SC2329
+set -uo pipefail
 cd "$(dirname "$0")" || exit 1
 failures=0
 
@@ -25,7 +25,7 @@ new_case() {
   dir=$root/tasks/$id
   units=$ct/etc/systemd/system
   mkdir -p "$root/bin" "$root/ctbin" "$root/state" "$units" "$ct/run/systemd/system" "$ct/etc/apt/sources.list.d" "$ct/usr/share"
-  mkdir -p -m 700 "$dir"
+  mkdir -p "$dir" && chmod 700 "$dir"
   echo 'status: running' >"$root/status"
   printf 'PRETTY_NAME="Debian"\nID=debian\n' >"$ct/etc/os-release"
   : >"$root/commands"
@@ -127,7 +127,8 @@ root=$(mktemp -d); dir=$root
 scripts=(guest-tasks/proxhaven-guest-task guest-tasks/*.sh test-guest-tasks.sh)
 check 'bash -n sem erros' 'for f in "${scripts[@]}"; do bash -n "$f" >>"$root/out" 2>&1 || broken=1; done; [[ -z ${broken-} ]]'
 if command -v shellcheck >/dev/null; then
-  check 'shellcheck sem avisos' 'shellcheck "${scripts[@]}" >"$root/out" 2>&1'
+  # Sem locale UTF-8, o shellcheck para nos acentos dos comentários.
+  check 'shellcheck sem avisos' 'LC_ALL=C.UTF-8 shellcheck "${scripts[@]}" >"$root/out" 2>&1'
 else
   echo '--   shellcheck não está instalado: verificação pulada'
 fi

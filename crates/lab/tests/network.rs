@@ -86,7 +86,20 @@ async fn arm_rolls_back_by_itself_and_disarm_cancels() {
     assert_eq!(owner(&lab), Some(Owner::ProxHaven));
 
     lab.run("vps", Script::Arm { seconds: 2 }).await.expect("Arm");
-    lab.wait("volta automática", || owner(&lab) == Some(Owner::Legacy));
+    let planned = lab
+        .try_sh("vps", "systemctl show -p ExecStart proxhaven-rollback.service; cat /run/proxhaven-helper/rollback.sh");
+    let start = std::time::Instant::now();
+    while owner(&lab) != Some(Owner::Legacy) {
+        if start.elapsed() > Duration::from_secs(20) {
+            let seen = lab.try_sh(
+                "vps",
+                "systemctl status --no-pager proxhaven-rollback.timer proxhaven-rollback.service; \
+                 journalctl --no-pager -n 40 -u proxhaven-rollback.service -u proxhaven-rollback.timer; iptables-save",
+            );
+            panic!("a volta automática não aconteceu\nagendado: {planned:?}\nvisto: {seen:?}");
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
     let disarm = lab.run("vps", Script::Disarm).await.expect("Disarm");
     assert!(!disarmed(&disarm), "a volta já aconteceu");
 

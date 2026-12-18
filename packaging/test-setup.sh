@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Testa o proxhaven-setup com comandos do sistema simulados. Não precisa de root.
+# As condições ficam entre aspas simples e só são avaliadas dentro de check.
+# shellcheck disable=SC2016,SC2329
 set -uo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 failures=0
 
 new_case() {

@@ -28,11 +28,12 @@ has 'RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK'
 has 'SystemCallFilter=@system-service'
 for kept in NoNewPrivileges ProtectSystem=strict ProtectHome PrivateTmp PrivateDevices ProtectKernelTunables \
   ProtectKernelModules ProtectControlGroups RestrictNamespaces RestrictSUIDSGID MemoryDenyWriteExecute; do
-  [[ $kept == *=* ]] && has "$kept" || has "$kept=yes"
+  if [[ $kept == *=* ]]; then has "$kept"; else has "$kept=yes"; fi
 done
 # Nada de poderes gerais de root nem de escrita ampla.
 lacks 'CAP_SYS_ADMIN|CAP_DAC_OVERRIDE|CAP_SYS_PTRACE|CAP_SYS_MODULE'
-for path in $(sed -n 's/^ReadWritePaths=//p' "$unit"); do
+read -ra paths <<<"$(sed -n 's/^ReadWritePaths=//p' "$unit")"
+for path in "${paths[@]}"; do
   case ${path#-} in
     / | /etc | /etc/ | /run | /run/ | /var | /var/ | /proc | /proc/sys | /usr*)
       echo "escrita ampla demais: $path" >&2

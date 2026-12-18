@@ -1,4 +1,6 @@
 # shellcheck shell=bash
+# Os valores CF_* vêm dos parâmetros, lidos pelo proxhaven-guest-task.
+# shellcheck disable=SC2153
 # cloudflared dentro do container. Usa common.sh. Só define funções.
 #
 # O token fica em /etc/cloudflared/token, só do root, e o serviço o lê com --token-file (cloudflared
