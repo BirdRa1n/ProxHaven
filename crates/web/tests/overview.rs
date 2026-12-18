@@ -140,3 +140,120 @@ async fn language_preference_is_saved() {
     let invalid = browser.send(Method::PUT, "/api/prefs", set("fr")).await;
     assert_eq!((invalid.status, invalid.code()), (StatusCode::UNPROCESSABLE_ENTITY, "request.invalid"));
 }
+
+/// Serviço root que responde à área de rede com `view` e recusa o resto.
+fn network_answers(fx: &Fixture, view: protocol::network::NetworkView) {
+    use protocol::{HelperError, MAX_REQUEST, Request, Response, read_frame, write_frame};
+    let path = fx.dir.path().join("helper.sock");
+    std::fs::remove_file(&path).unwrap();
+    let listener = tokio::net::UnixListener::bind(&path).unwrap();
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let body = read_frame(&mut stream, MAX_REQUEST).await.unwrap();
+            let response = match serde_json::from_slice(&body).unwrap() {
+                Request::Network { .. } => {
+                    Response::Network(protocol::network::NetReply::View { view: Box::new(view.clone()) })
+                }
+                _ => Response::Error { code: HelperError::Forbidden },
+            };
+            write_frame(&mut stream, &response).await.unwrap();
+        }
+    });
+}
+
+#[tokio::test]
+async fn after_the_takeover_outside_access_comes_from_proxhaven() {
+    use protocol::network::*;
+    let fx = start_with(Some(&format!("{SCHEMA}{DATA}"))).await;
+    let mut browser = fx.login("admin").await;
+    let forward = ForwardView {
+        id: 4,
+        vps: 1,
+        port: network::PortNumber::new(8443).unwrap(),
+        protocol: network::Protocol::Tcp,
+        target: Target::Guest { vmid: 201 },
+        target_port: network::PortNumber::new(443).unwrap(),
+        path: network::Path::Direct,
+        path_fixed: false,
+        description: Some("Painel".into()),
+        enabled: true,
+        address: "10.10.0.5".parse().unwrap(),
+        on_vps: Seen::Missing,
+        on_host: None,
+        reach: Reach::Untested,
+    };
+    let vps = VpsView {
+        id: 1,
+        name: "Nuvem".into(),
+        host: "vps.example.com".to_owned().try_into().unwrap(),
+        port: network::PortNumber::new(22).unwrap(),
+        user: "root".to_owned().try_into().unwrap(),
+        state: VpsState::NoAnswer,
+        seen_host_key: None,
+        address: None,
+        gateway: None,
+        public: None,
+        checked_at: None,
+        peers: vec![],
+    };
+    let route = RouteView {
+        host: "app.example.com".into(),
+        service: "http://192.0.2.21:80".into(),
+        editable: None,
+        outside: false,
+        dns: DnsState::Ok,
+        shadowed: false,
+    };
+    let tunnel = TunnelView {
+        id: Some(2),
+        account: 1,
+        tunnel: "11111111-1111-4111-8111-111111111111".into(),
+        name: "casa".into(),
+        place: TunnelPlace::Guest { vmid: 201 },
+        state: TunnelState::Down,
+        routes: vec![route],
+    };
+    let takeover =
+        TakeoverView { stage: Stage::Done { undo_until: 0 }, findings: vec![], places: vec![], changes_since: vec![] };
+    let view = NetworkView {
+        revision: 3,
+        editable: true,
+        vps: vec![vps],
+        forwards: vec![forward],
+        accounts: vec![],
+        tunnels: vec![tunnel],
+        issues: vec![
+            NetIssue::RuleMissing { forward: 4 },
+            NetIssue::VpsSilent { vps: 1 },
+            NetIssue::TunnelDown { tunnel: 2 },
+            NetIssue::AddressTaken { forward: 4, vmid: Some(301) },
+            NetIssue::LegacyRunning,
+        ],
+        takeover,
+    };
+    network_answers(&fx, view);
+    let mut found = alerts(&fx, &mut browser).await;
+    found.sort();
+    assert_eq!(
+        found,
+        [
+            alert("network.address_taken", "8443/tcp"),
+            alert("network.legacy_running", "WG Manager"),
+            alert("network.rule_missing", "8443/tcp"),
+            alert("network.tunnel_down", "casa"),
+            alert("network.vps_silent", "Nuvem"),
+        ]
+    );
+    let external = browser.get("/api/overview").await.body["external"].clone();
+    assert_eq!(
+        external["rules"],
+        json!([{
+            "port": 8443, "protocols": ["tcp"], "server": "Nuvem", "target": "10.10.0.5", "target_port": 443,
+            "description": "Painel", "enabled": true, "vmid": 201
+        }])
+    );
+    assert_eq!(
+        external["routes"],
+        json!([{ "url": "app.example.com", "service": "http://192.0.2.21:80", "tunnel": "casa", "vmid": 201 }])
+    );
+}

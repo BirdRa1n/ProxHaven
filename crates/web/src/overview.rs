@@ -7,6 +7,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use futures_util::StreamExt;
 use futures_util::stream;
 use legacy::{KnownGuest, LegacyData, MigrationReport, Proto};
+use protocol::network::{NetIssue, NetOp, NetReply, NetworkRequest, NetworkView, Stage, Target, TunnelPlace};
 use protocol::{HelperError, Request, Response, TicketWire};
 use pve_client::{Guest, GuestDetail, GuestRef, Node, PveError, Storage, Ticket};
 use serde::Serialize;
@@ -17,6 +18,8 @@ use crate::{ApiError, AppState, CurrentUser};
 const SLOW_TTL: Duration = Duration::from_secs(60);
 /// Logo depois de ligar, a máquina ainda não tem endereço.
 const MISSING_IP_TTL: Duration = Duration::from_secs(10);
+/// Avisos da área de rede precisam chegar logo.
+const NETWORK_TTL: Duration = Duration::from_secs(15);
 const PARALLEL_DETAILS: usize = 6;
 const DISK_ALERT_PERCENT: u128 = 80;
 
@@ -26,7 +29,7 @@ pub struct Overview {
     pub guests: Vec<GuestRow>,
     pub storages: Vec<Storage>,
     pub alerts: Vec<Alert>,
-    /// `None` sem permissão de administrador ou sem o WG Manager instalado.
+    /// `None` sem permissão de administrador, ou sem nada configurado. Vem do WG Manager até a troca.
     pub external: Option<External>,
     /// Momento da leitura, em milissegundos.
     pub at: u64,
@@ -79,6 +82,7 @@ pub struct ExternalRoute {
 pub struct Cache {
     details: HashMap<GuestRef, (Instant, bool, GuestDetail)>,
     legacy: Option<(Instant, Option<Arc<LegacyData>>)>,
+    network: Option<(Instant, Option<Arc<NetworkView>>)>,
 }
 
 pub async fn load(state: &AppState, user: &CurrentUser) -> Result<Overview, ApiError> {
@@ -86,18 +90,28 @@ pub async fn load(state: &AppState, user: &CurrentUser) -> Result<Overview, ApiE
     let (nodes, guests, storages) = state.call(|pve| async move { pve.resources(ticket).await }).await?;
     let mut cache = user.session.cache.lock().await;
     let guests = with_details(state, ticket, guests, &mut cache).await;
-    let legacy = cached_legacy(state, ticket, &mut cache).await;
+    // Depois da troca, o WG Manager não diz mais nada sobre o acesso externo.
+    let network = cached_network(state, ticket, &mut cache).await.filter(|view| in_charge(view));
+    let legacy = match network {
+        Some(_) => None,
+        None => cached_legacy(state, ticket, &mut cache).await,
+    };
     drop(cache);
 
     let mut alerts = guest_alerts(&guests);
     alerts.extend(storage_alerts(&storages));
-    let external = legacy.map(|data| {
-        let issues = legacy::report(&data, &known_guests(&guests)).issues.len();
-        if issues > 0 {
-            let value = Some(issues as f64);
-            alerts.push(Alert { code: "migration.issues", subject: "WG Manager".into(), value, guest: None });
-        }
-        external(&data, &guests)
+    if let Some(view) = &network {
+        alerts.extend(network_alerts(view));
+    }
+    let external = network.map(|view| external_of(&view)).or_else(|| {
+        legacy.map(|data| {
+            let issues = legacy::report(&data, &known_guests(&guests)).issues.len();
+            if issues > 0 {
+                let value = Some(issues as f64);
+                alerts.push(Alert { code: "migration.issues", subject: "WG Manager".into(), value, guest: None });
+            }
+            external(&data, &guests)
+        })
     });
     Ok(Overview { nodes, guests, storages, alerts, external, at: now_millis() })
 }
@@ -166,6 +180,98 @@ async fn cached_legacy(state: &AppState, ticket: &Ticket, cache: &mut Cache) -> 
     };
     cache.legacy = Some((now, data.clone()));
     data
+}
+
+async fn cached_network(state: &AppState, ticket: &Ticket, cache: &mut Cache) -> Option<Arc<NetworkView>> {
+    let now = state.clock().now();
+    if let Some((at, view)) = &cache.network
+        && now.saturating_duration_since(*at) < NETWORK_TTL
+    {
+        return view.clone();
+    }
+    let view = match read_network(state, ticket).await {
+        Ok(view) => Some(Arc::new(view)),
+        Err(error) => {
+            tracing::debug!(code = error.code, "área de rede indisponível");
+            None
+        }
+    };
+    cache.network = Some((now, view.clone()));
+    view
+}
+
+async fn read_network(state: &AppState, ticket: &Ticket) -> Result<NetworkView, ApiError> {
+    let auth = admin_ticket(state, ticket).await?;
+    let request = NetworkRequest { revision: None, op: NetOp::Show };
+    match state.helper().call(Request::Network { auth, request }).await {
+        Ok(Response::Network(NetReply::View { view })) => Ok(*view),
+        Ok(Response::Error { code: HelperError::Forbidden }) => Err(PveError::Forbidden.into()),
+        Ok(_) => Err(ApiError::INTERNAL),
+        Err(error) => {
+            tracing::error!(%error, "sem conexão com o proxhaven-helper");
+            Err(ApiError::INTERNAL)
+        }
+    }
+}
+
+/// O ProxHaven cuida do acesso externo: a troca terminou, ou nunca houve WG Manager.
+fn in_charge(view: &NetworkView) -> bool {
+    match view.takeover.stage {
+        Stage::Done { .. } => true,
+        Stage::NotNeeded => !view.forwards.is_empty() || view.tunnels.iter().any(|t| t.id.is_some()),
+        _ => false,
+    }
+}
+
+fn network_alerts(view: &NetworkView) -> Vec<Alert> {
+    let port = |id: i64| {
+        let forward = view.forwards.iter().find(|f| f.id == id)?;
+        Some(format!("{}/{}", forward.port, format!("{:?}", forward.protocol).to_lowercase()))
+    };
+    let alert =
+        |code: &'static str, subject: Option<String>| Some(Alert { code, subject: subject?, value: None, guest: None });
+    let found = view.issues.iter().filter_map(|issue| match issue {
+        NetIssue::RuleMissing { forward } => alert("network.rule_missing", port(*forward)),
+        NetIssue::AddressTaken { forward, .. } => alert("network.address_taken", port(*forward)),
+        NetIssue::AddressOutsideLan { forward } => alert("network.address_outside_lan", port(*forward)),
+        NetIssue::VpsSilent { vps } => {
+            alert("network.vps_silent", view.vps.iter().find(|v| v.id == *vps).map(|v| v.name.clone()))
+        }
+        NetIssue::TunnelDown { tunnel } => {
+            alert("network.tunnel_down", view.tunnels.iter().find(|t| t.id == Some(*tunnel)).map(|t| t.name.clone()))
+        }
+        NetIssue::LegacyRunning => alert("network.legacy_running", Some("WG Manager".into())),
+    });
+    found.collect()
+}
+
+fn external_of(view: &NetworkView) -> External {
+    let rules = view.forwards.iter().map(|f| ExternalRule {
+        port: f.port.get(),
+        protocols: f.protocol.each().to_vec(),
+        server: view.vps.iter().find(|v| v.id == f.vps).map(|v| v.name.clone()),
+        target: Some(f.address.to_string()),
+        target_port: Some(f.target_port.get()),
+        description: f.description.clone().filter(|d| !d.is_empty()),
+        enabled: f.enabled,
+        vmid: match f.target {
+            Target::Guest { vmid } => Some(vmid),
+            Target::Address { .. } => None,
+        },
+    });
+    let adopted = view.tunnels.iter().filter(|t| t.id.is_some());
+    let routes = adopted.flat_map(|t| {
+        t.routes.iter().filter(|r| !r.shadowed).map(move |r| ExternalRoute {
+            url: r.host.clone(),
+            service: r.service.clone(),
+            tunnel: t.name.clone(),
+            vmid: match t.place {
+                TunnelPlace::Guest { vmid } => Some(vmid),
+                _ => None,
+            },
+        })
+    });
+    External { rules: rules.collect(), routes: routes.collect() }
 }
 
 /// Ticket para o serviço root, só para administradores. Ele confere a permissão de novo.
