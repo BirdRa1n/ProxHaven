@@ -6,6 +6,7 @@ mod machines;
 mod ports;
 mod refresh;
 mod view;
+mod vps;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -91,6 +92,7 @@ pub struct Net {
     queue: tokio::sync::Mutex<()>,
     legacy_db: PathBuf,
     live: Mutex<Live>,
+    handshake_wait: Duration,
 }
 
 impl Net {
@@ -99,7 +101,21 @@ impl Net {
         let data = state_dir.join("network");
         let vault = Vault::open(&state_dir.join("network.key"), &data)?;
         let store = Store::open(&data, vault)?;
-        Ok(Arc::new(Self { store, machines, queue: tokio::sync::Mutex::new(()), legacy_db, live: Mutex::default() }))
+        Ok(Arc::new(Self {
+            store,
+            machines,
+            queue: tokio::sync::Mutex::new(()),
+            legacy_db,
+            live: Mutex::default(),
+            handshake_wait: Duration::from_secs(30),
+        }))
+    }
+
+    /// Quanto esperar o contato da nova chave ao trocar as chaves. Os testes encurtam.
+    pub fn with_handshake_wait(self: Arc<Self>, wait: Duration) -> Arc<Self> {
+        let mut net = Arc::try_unwrap(self).unwrap_or_else(|_| panic!("ainda em uso"));
+        net.handshake_wait = wait;
+        Arc::new(net)
     }
 
     pub fn store(&self) -> &Store {
@@ -142,6 +158,21 @@ impl Net {
             NetOp::SaveForward { forward } => self.save_forward(expected, forward).await?,
             NetOp::RemoveForward { id } => self.remove_forward(expected, id).await?,
             NetOp::Reapply { vps } => self.reapply(vps).await?,
+            NetOp::AddVps { name, host, port, user, key } => {
+                self.add_vps(expected, name, host, port, user, key).await?
+            }
+            NetOp::TrustHostKey { id, key } => self.trust_host_key(expected, id, key).await?,
+            NetOp::DetectVps { id } => self.detect_vps(expected, id).await?,
+            NetOp::InstallWireguard { id } => self.install_wireguard(expected, id).await?,
+            NetOp::ConnectHost { id } => self.connect_host(expected, id).await?,
+            NetOp::RemoveVps { id, forwards } => self.remove_vps(expected, id, forwards).await?,
+            NetOp::AddDevice { vps, name } => {
+                let text = self.add_device(expected, vps, name).await?;
+                let view = Box::new(self.view()?);
+                return Ok(NetReply::Device { text: protocol::network::SecretText(text.expose().to_owned()), view });
+            }
+            NetOp::RemovePeer { vps, key } => self.remove_peer(expected, vps, key).await?,
+            NetOp::RotateKeys { id } => self.rotate_keys(expected, id).await?,
             _ => return Err(Refusal::with(NetErrorCode::Failed, "not_available")),
         }
         self.reply()

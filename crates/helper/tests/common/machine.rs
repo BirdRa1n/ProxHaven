@@ -79,6 +79,46 @@ pub struct Fake {
     pub refuse_apply: bool,
     pub calls: Vec<String>,
     pub persisted: usize,
+    /// Identidade SSH, como `tipo base64`.
+    pub identity: Option<String>,
+    /// Arquivos de `/etc/wireguard`, por interface.
+    pub confs: HashMap<String, String>,
+    /// Monta o `wg show` e os endereços a partir dos arquivos, como se as interfaces estivessem ligadas.
+    pub live_wireguard: bool,
+    /// Com `live_wireguard`, nenhum participante faz contato.
+    pub no_handshake: bool,
+}
+
+/// Valor de uma linha `Nome = valor` do bloco de interface.
+fn field<'a>(conf: &'a str, name: &str) -> Option<&'a str> {
+    conf.lines().find_map(|l| l.split_once('=').filter(|(n, _)| n.trim() == name).map(|(_, v)| v.trim()))
+}
+
+impl Fake {
+    fn dump(&self) -> (String, String) {
+        if !self.live_wireguard {
+            return (self.wireguard.clone(), self.addresses.clone());
+        }
+        let (mut dump, mut addresses) = (String::new(), self.addresses.clone());
+        let mut names: Vec<_> = self.confs.keys().collect();
+        names.sort();
+        for name in names {
+            let conf = &self.confs[name];
+            let private = field(conf, "PrivateKey").and_then(network::wg::PrivateKey::parse).expect("PrivateKey");
+            let port = field(conf, "ListenPort").unwrap_or("0");
+            dump += &format!("{name}\t(none)\t{}\t{port}\toff\n", private.public());
+            if let Some(address) = field(conf, "Address") {
+                addresses += &format!("9: {name}    inet {address} scope global {name}\n");
+            }
+            let seen = if self.no_handshake { 0 } else { 4_000_000_000_u64 };
+            for block in conf.split("[Peer]").skip(1) {
+                let key = field(block, "PublicKey").unwrap();
+                let allowed = field(block, "AllowedIPs").unwrap_or("");
+                dump += &format!("{name}\t{key}\t(none)\t(none)\t{allowed}\t{seen}\t1\t2\t25\n");
+            }
+        }
+        (dump, addresses)
+    }
 }
 
 #[derive(Clone, Default)]
@@ -107,9 +147,10 @@ impl FakeMachine {
         match script {
             Script::ReadState => {
                 let m = "#pxh:t";
+                let (wireguard, addresses) = f.dump();
                 let out = format!(
                     "{m}\n{m} rules\n{}{m} sockets\n{}{m} wireguard\n{}{m} addresses\n{}{m} default_route\n{}{m} neighbors\n{}{m} forwarding\n1\n{m} end\n",
-                    f.rules, f.sockets, f.wireguard, f.addresses, f.route, f.neighbors
+                    f.rules, f.sockets, wireguard, addresses, f.route, f.neighbors
                 );
                 ok(&out)
             }
@@ -130,6 +171,29 @@ impl FakeMachine {
                 ok("saved\n")
             }
             Script::Legacy(_) => ok("inactive\n"),
+            Script::ReadWireguard(name) => match f.confs.get(name.as_str()) {
+                Some(conf) => ok(conf),
+                None => Err(RunError::Failed(Output { code: 1, stdout: String::new(), stderr: "sem arquivo".into() })),
+            },
+            Script::WriteWireguard { iface, text } => {
+                if !f.confs.contains_key(iface.as_str()) {
+                    return Err(RunError::Failed(Output {
+                        code: 1,
+                        stdout: String::new(),
+                        stderr: "sem arquivo".into(),
+                    }));
+                }
+                f.confs.insert(iface.as_str().into(), text.expose().into());
+                ok("")
+            }
+            Script::InstallWireguard { iface, text, .. } => {
+                f.confs.insert(iface.as_str().into(), text.expose().into());
+                ok("")
+            }
+            Script::RemoveWireguard(iface) => {
+                f.confs.remove(iface.as_str());
+                ok("")
+            }
             _ => ok(""),
         }
     }
@@ -162,7 +226,8 @@ impl Machines for FakeMachines {
 
     fn vps(&self, access: Access) -> Arc<dyn Runner> {
         let found = self.vps.lock().unwrap().get(access.host.as_str()).cloned();
-        Arc::new(found.unwrap_or_else(|| FakeMachine::new(Fake { silent: true, ..Fake::default() })))
+        let machine = found.unwrap_or_else(|| FakeMachine::new(Fake { silent: true, ..Fake::default() }));
+        Arc::new(Door { machine, host_key: access.host_key })
     }
 
     fn reach<'a>(&'a self, _host: &'a Hostname, _port: PortNumber) -> Probe<'a> {
@@ -172,5 +237,22 @@ impl Machines for FakeMachines {
 
     fn guest_conf(&self, vmid: u32) -> Option<String> {
         self.guests.lock().unwrap().get(&vmid).cloned()
+    }
+}
+
+/// Entrada por SSH: confere a identidade antes de rodar qualquer coisa.
+struct Door {
+    machine: FakeMachine,
+    host_key: Option<String>,
+}
+
+impl Runner for Door {
+    fn run<'a>(&'a self, script: &'a Script, limit: Duration) -> Run<'a> {
+        let identity = self.machine.with(|f| f.identity.clone());
+        match (identity, &self.host_key) {
+            (Some(key), None) => Box::pin(async move { Err(RunError::HostKeyUnknown { key }) }),
+            (Some(key), Some(trusted)) if key != *trusted => Box::pin(async { Err(RunError::HostKeyChanged) }),
+            _ => self.machine.run(script, limit),
+        }
     }
 }

@@ -40,13 +40,13 @@ fn in_use(detail: impl Into<String>) -> Refusal {
     Refusal::with(NetErrorCode::PortInUse, detail)
 }
 
-struct Machine {
-    runner: Arc<dyn Runner>,
-    state: State,
+pub(super) struct Machine {
+    pub(super) runner: Arc<dyn Runner>,
+    pub(super) state: State,
 }
 
 impl Net {
-    async fn machine(&self, runner: Arc<dyn Runner>) -> Outcome<Machine> {
+    pub(super) async fn machine(&self, runner: Arc<dyn Runner>) -> Outcome<Machine> {
         let state = Self::read_state(runner.as_ref()).await?;
         Ok(Machine { runner, state })
     }
@@ -60,7 +60,7 @@ impl Net {
         Ok(())
     }
 
-    async fn push_vps(machine: &Machine, vps: &Stored<Vps>, forwards: &[Stored<Forward>]) -> Outcome<()> {
+    pub(super) async fn push_vps(machine: &Machine, vps: &Stored<Vps>, forwards: &[Stored<Forward>]) -> Outcome<()> {
         let c = &vps.config;
         let (Some(public), Some(wg)) = (c.public.clone(), c.wg.clone()) else {
             return Err(Refusal::with(NetErrorCode::Failed, "vps_not_ready"));
@@ -69,7 +69,11 @@ impl Net {
         Self::push(machine, &vps_chains(&list, &VpsNet { public, wg, gateway: c.gateway })).await
     }
 
-    async fn push_host(machine: &Machine, all_vps: &[Stored<Vps>], forwards: &[Stored<Forward>]) -> Outcome<()> {
+    pub(super) async fn push_host(
+        machine: &Machine,
+        all_vps: &[Stored<Vps>],
+        forwards: &[Stored<Forward>],
+    ) -> Outcome<()> {
         Self::push(machine, &host_chains(&host_rules(all_vps, forwards))).await
     }
 
