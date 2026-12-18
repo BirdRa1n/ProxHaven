@@ -1,0 +1,26 @@
+#!/bin/sh
+set -e
+
+if [ -d /run/systemd/system ]; then
+  systemctl daemon-reload || true
+fi
+
+# Remover o pacote mantém configuração e dados; só o purge apaga.
+if [ "$1" = purge ]; then
+  rm -rf /etc/proxhaven /var/lib/proxhaven
+  # Nunca apaga /etc/wireguard nem os arquivos do WG Manager. A área de rede só sai se não houver regras dela
+  # ativas: sem a chave mestra, não haveria como administrá-las nem voltar ao WG Manager pelo painel.
+  helper=/var/lib/proxhaven-helper
+  if [ -d "$helper" ]; then
+    if command -v iptables-save >/dev/null && iptables-save 2>/dev/null | grep -q -e '^:PXH-' -e ' -j PXH-'; then
+      echo "Aviso: as regras PXH-* continuam ativas, então $helper foi mantida." >&2
+      echo "Volte ao WG Manager pelo painel ou remova as cadeias PXH-* e depois apague $helper." >&2
+    elif [ -d "$helper/backups" ]; then
+      rm -rf "$helper/network" "$helper/network.key"
+      echo "Aviso: as cópias de segurança da troca foram mantidas em $helper/backups." >&2
+    else
+      rm -rf "$helper"
+    fi
+  fi
+  if command -v deluser >/dev/null; then deluser --quiet --system proxhaven || true; fi
+fi

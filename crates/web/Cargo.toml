@@ -1,0 +1,72 @@
+[package]
+name = "web"
+description = "Servidor web do ProxHaven"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+network.workspace = true
+axum.workspace = true
+axum-server.workspace = true
+futures-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+legacy.workspace = true
+protocol.workspace = true
+pve-client.workspace = true
+rand.workspace = true
+rcgen.workspace = true
+rusqlite.workspace = true
+rust-embed.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+toml.workspace = true
+tower.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+helper.workspace = true
+pve-mock.workspace = true
+tempfile.workspace = true
+tokio-rustls.workspace = true
+
+[[bin]]
+name = "proxhaven-web"
+path = "src/main.rs"
+
+[package.metadata.deb]
+name = "proxhaven"
+maintainer = "ProxHaven <noreply@github.com>"
+copyright = "Colaboradores do ProxHaven"
+license-file = ["../../LICENSE", "0"]
+extended-description = "Painel alternativo para o Proxmox VE. Roda ao lado do painel oficial, em outra porta."
+section = "admin"
+depends = "$auto, adduser, ca-certificates, iproute2, iptables, openssh-client, wireguard-tools"
+recommends = "iptables-persistent"
+maintainer-scripts = "../../packaging/debian"
+assets = [
+  ["target/release/proxhaven-web", "usr/bin/", "755"],
+  ["target/release/proxhaven-helper", "usr/libexec/", "755"],
+  ["../../packaging/proxhaven-setup", "usr/sbin/", "755"],
+  ["../../packaging/proxhaven-web.service", "usr/lib/systemd/system/", "644"],
+  ["../../packaging/proxhaven-helper.service", "usr/lib/systemd/system/", "644"],
+  ["../../packaging/proxhaven-guest-task@.service", "usr/lib/systemd/system/", "644"],
+  ["../../packaging/guest-tasks/proxhaven-guest-task", "usr/libexec/", "755"],
+  ["../../packaging/guest-tasks/common.sh", "usr/share/proxhaven/guest-tasks/", "644"],
+  ["../../packaging/guest-tasks/wireguard.sh", "usr/share/proxhaven/guest-tasks/", "644"],
+  ["../../packaging/guest-tasks/cloudflared.sh", "usr/share/proxhaven/guest-tasks/", "644"],
+  ["../../README.md", "usr/share/doc/proxhaven/", "644"],
+]

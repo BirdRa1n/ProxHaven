@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main, proxhaven]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git gcc libc6-dev
+      - uses: actions/checkout@v4
+      - run: curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal && echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets
+      - run: cargo test --locked
+
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit,cargo-deny
+      - run: cargo audit
+      - run: cargo deny check
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm test
+      - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends sqlite3
+      - run: npm ci --prefix frontend
+      - run: npm ci --prefix e2e
+      - run: npx playwright install --with-deps chromium
+        working-directory: e2e
+      - run: e2e/run.sh
+
+  # Scripts de rede contra iptables, WireGuard e systemd de verdade, em network namespaces.
+  lab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends iproute2 iptables python3 wireguard-tools
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      # O ip netns exec só monta as pastas do teste sobre pastas que existem.
+      - run: sudo mkdir -p /etc/wireguard /etc/iptables
+      # Um de cada vez: a unidade proxhaven-rollback do systemd é uma só para todas as redes simuladas.
+      - run: cargo test --locked -p lab -- --test-threads=1
+        env:
+          PROXHAVEN_LAB: '1'
+          # Compila como usuário e roda os testes como root.
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo -E
+
+  shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck
+      - run: shellcheck packaging/*.sh packaging/proxhaven-setup packaging/debian/* packaging/guest-tasks/proxhaven-guest-task e2e/run.sh
+      # Partes carregadas pelo proxhaven-guest-task, sem a linha #!.
+      - run: shellcheck -s bash packaging/guest-tasks/*.sh
+
+  package:
+    uses: ./.github/workflows/package.yml

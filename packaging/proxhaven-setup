@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# Escolhe onde o ProxHaven atende e inicia os serviços. Pode ser executado de novo a qualquer momento.
+set -euo pipefail
+
+PORT=8787
+etc=${PROXHAVEN_ETC:-/etc/proxhaven}
+config=$etc/config.toml
+
+fail() { echo "Erro: $*" >&2; exit 1; }
+
+usage() {
+  cat <<'TEXT'
+Uso: proxhaven-setup [--listen ENDEREÇO:PORTA] [--all-interfaces]
+
+  --listen          endereço IPv4 e porta em que o painel atende (porta padrão: 8787)
+  --all-interfaces  confirma o uso de 0.0.0.0, que expõe o painel em todas as redes do servidor
+TEXT
+}
+
+valid_listen() {
+  [[ $1 =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3}):([0-9]{1,5})$ ]] || return 1
+  local part
+  for part in "${BASH_REMATCH[@]:1:4}"; do ((10#$part <= 255)) || return 1; done
+  ((10#${BASH_REMATCH[5]} >= 1 && 10#${BASH_REMATCH[5]} <= 65535))
+}
+
+# Endereços do servidor: Tailscale, depois os privados e por fim os públicos.
+addresses() {
+  ip -o -4 addr show scope global | awk '{ split($4, a, "/"); 
+    rank = $2 ~ /^tailscale/ ? 0 : (a[1] ~ /^(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\./ ? 1 : 2)
+    print rank, $2, a[1] }' |
+    sort -s -n -k1,1 | cut -d' ' -f2-
+}
+
+ask_listen() {
+  local names=() ips=() name ip i answer
+  while read -r name ip; do
+    names+=("$name")
+    ips+=("$ip")
+  done < <(addresses)
+  # Um endereço público só vale se for escolhido de propósito.
+  local suggestion=127.0.0.1
+  if ((${#ips[@]})) && [[ ${names[0]} == tailscale* || ${ips[0]} =~ ^(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\. ]]; then
+    suggestion=${ips[0]}
+  fi
+  echo "Em qual endereço o ProxHaven deve atender?" >&2
+  for i in "${!ips[@]}"; do echo "  $i) ${ips[$i]} (${names[$i]})" >&2; done
+  echo "Você também pode digitar outro endereço. 0.0.0.0 atende em todas as redes." >&2
+  read -r -p "Escolha [$suggestion]: " answer || answer=
+  if [[ -z $answer ]]; then
+    answer=$suggestion
+  elif [[ $answer =~ ^[0-9]{1,2}$ ]]; then
+    answer=${ips[10#$answer]:-}
+    [[ -n $answer ]] || fail "opção inexistente"
+  fi
+  [[ $answer == *:* ]] || answer=$answer:$PORT
+  echo "$answer"
+}
+
+current_listen() {
+  [[ -f $config ]] || return 0
+  sed -n 's/^listen[[:space:]]*=[[:space:]]*"\(.*\)".*/\1/p' "$config" | head -n 1
+}
+
+# O próprio painel não conta: ele será reiniciado no endereço novo.
+in_use() {
+  local address=${1%:*} port=${1##*:} used
+  while read -r used; do
+    [[ ${used##*:} == "$port" ]] || continue
+    case ${used%:*} in "$address" | '*' | 0.0.0.0 | '[::]') return 0 ;; esac
+    [[ $address != 0.0.0.0 ]] || return 0
+  done < <(ss -ltnHp | awk '!/"proxhaven-web"/ { print $4 }')
+  return 1
+}
+
+# Troca só a linha `listen` e mantém o resto do arquivo.
+write_config() {
+  local new
+  new=$(mktemp "$etc/.config.XXXXXX")
+  {
+    echo "listen = \"$1\""
+    if [[ -f $config ]]; then sed '/^listen[[:space:]]*=/d' "$config"; fi
+  } >"$new"
+  chown root:proxhaven "$new"
+  chmod 0640 "$new"
+  mv "$new" "$config"
+}
+
+listen=
+all=
+while (($#)); do
+  case $1 in
+    --listen)
+      listen=${2:-}
+      [[ -n $listen ]] || fail "--listen precisa de um endereço"
+      shift 2
+      ;;
+    --all-interfaces) all=1; shift ;;
+    -h | --help) usage; exit ;;
+    *) usage >&2; exit 2 ;;
+  esac
+done
+
+[[ $(id -u) == 0 ]] || fail "execute como root"
+[[ -n $listen ]] || listen=$(ask_listen)
+valid_listen "$listen" || fail "endereço inválido: $listen"
+
+if [[ $listen == 0.0.0.0:* && -z $all ]]; then
+  echo "Atenção: o painel ficará acessível em todas as redes do servidor, inclusive a internet, se ele tiver IP público." >&2
+  read -r -p "Continuar? [s/N]: " answer || answer=
+  [[ $answer == [sSyY]* ]] || fail "nada foi alterado"
+fi
+if [[ $listen != "$(current_listen)" ]] && in_use "$listen"; then
+  fail "a porta ${listen##*:} já está em uso"
+fi
+
+write_config "$listen"
+systemctl daemon-reload
+systemctl enable proxhaven-helper proxhaven-web
+systemctl restart proxhaven-helper proxhaven-web
+sleep "${PROXHAVEN_WAIT:-2}"
+for service in proxhaven-helper proxhaven-web; do
+  systemctl is-active --quiet "$service" || fail "$service não iniciou. Veja: journalctl -u $service"
+done
+
+host=${listen%:*}
+[[ $host != 0.0.0.0 ]] || host=$(hostname)
+cat <<TEXT
+
+ProxHaven em https://$host:${listen##*:}
+Entre com a sua conta do Proxmox. No primeiro acesso, o navegador avisa que não conhece o
+certificado, porque ele foi gerado neste servidor. Para usar o seu, veja $config.
+TEXT

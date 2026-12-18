@@ -1,117 +1,86 @@
-import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import {
-  Activity as ActivityIc, ArrowLeftRight, Bell, Boxes, ChevronRight, Cloud, KeyRound, LayoutDashboard,
-  LogOut, Menu, Moon, Server, Sun,
-} from 'lucide-react'
-import { api } from './api/client'
-import { useActivity } from './activity'
-import { Badge, Button, Drawer } from './ui'
-import { LogList } from './pages/Activity'
+import type { ReactNode } from 'react';
+import { Link, NavLink, Outlet, useMatch } from 'react-router';
+import { guestPath } from './api/client';
+import { useOverview } from './api/live';
+import { useSession } from './api/session';
+import { fmt } from './i18n/format';
+import { useT } from './i18n';
+import { Button, LanguagePicker, Logo } from './ui';
 
-const NAV = [
-  { section: 'Visão geral', items: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true }] },
-  { section: 'Rede', items: [
-    { to: '/forwards', label: 'Encaminhamentos', icon: ArrowLeftRight },
-    { to: '/servers', label: 'Servidores', icon: Server },
-    { to: '/guests', label: 'Containers & VMs', icon: Boxes },
-  ] },
-  { section: 'Zero Trust', items: [
-    { to: '/tunnels', label: 'Túneis Cloudflare', icon: Cloud },
-    { to: '/credentials', label: 'Credenciais', icon: KeyRound },
-  ] },
-  { section: 'Sistema', items: [{ to: '/activity', label: 'Atividade', icon: ActivityIc }] },
-]
-const TITLES: Record<string, string> = Object.fromEntries(NAV.flatMap(s => s.items.map(i => [i.to, i.label])))
+const ICONS = {
+  home: 'M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 4v3h6V4z',
+  machines: 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01',
+  network: 'M12 3v6M5 21v-5h14v5M12 9v7M9 3h6v6H9zM3 21h4M17 21h4',
+};
 
-const GITHUB_REPO = 'BirdRa1n/WG-Manager'
-
-export default function Layout({ user, onLogout }: { user: string; onLogout: () => void }) {
-  const loc = useLocation()
-  const [menu, setMenu] = useState(false)
-  const [activity, setActivity] = useState(false)
-  const [theme, setTheme] = useState(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark')
-  const [version, setVersion] = useState<{ current: string; latest?: string; url?: string }>({ current: '' })
-  const { unread, markRead, connected, logs } = useActivity()
-
-  useEffect(() => setMenu(false), [loc.pathname])
-  useEffect(() => {
-    api.version().then(async v => {
-      setVersion({ current: v.version })
-      try {
-        const gh = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`).then(r => r.json())
-        const latest = gh.tag_name?.replace(/^v/, '')
-        if (latest && latest !== v.version) setVersion({ current: v.version, latest, url: gh.html_url })
-      } catch { /* offline is fine */ }
-    }).catch(() => {})
-  }, [])
-
-  function toggleTheme() {
-    const next = theme === 'dark' ? 'light' : 'dark'
-    document.documentElement.dataset.theme = next
-    try { localStorage.setItem('wgm-theme', next) } catch { /* private mode */ }
-    setTheme(next)
-  }
-
+function Item({ to, icon, children }: { to: string; icon: keyof typeof ICONS; children: ReactNode }) {
   return (
-    <div className="shell">
-      <div className={`scrim ${menu ? 'open' : ''}`} onClick={() => setMenu(false)} />
-      <nav className={`sidebar ${menu ? 'open' : ''}`}>
-        <div className="brand">
-          <div className="brand-mark">
-            <svg width="18" height="18" viewBox="0 0 32 32"><path d="M6 10l5 13 5-9 5 9 5-13" stroke="white" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          </div>
-          <div><div className="brand-name">WG Manager</div><div className="brand-sub">WireGuard · Proxmox</div></div>
-        </div>
-        {NAV.map(s => (
-          <div key={s.section}>
-            <div className="nav-label">{s.section}</div>
-            {s.items.map(i => (
-              <NavLink key={i.to} to={i.to} end={'end' in i ? i.end : false} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                <i.icon size={17} strokeWidth={1.9} />{i.label}
-              </NavLink>
-            ))}
-          </div>
-        ))}
-        <div className="sidebar-foot">
-          {version.latest && (
-            <a href={version.url} target="_blank" rel="noreferrer" className="callout info" style={{ fontSize: 12.5 }}>
-              <span>Nova versão <b>v{version.latest}</b> disponível</span>
-            </a>
+    <NavLink to={to} end={to === '/'} className="nav-item">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d={ICONS[icon]} />
+      </svg>
+      {children}
+    </NavLink>
+  );
+}
+
+export function Layout() {
+  const t = useT();
+  const { me, changeLanguage, logout } = useSession();
+  const { data, staleSince } = useOverview();
+  const inMachines = useMatch('/machines/*');
+  return (
+    <div className="app">
+      <a className="skip" href="#content">
+        {t('app.skip')}
+      </a>
+      <div className="sidebar">
+        <Link to="/" className="brand">
+          <Logo />
+          <span>ProxHaven</span>
+        </Link>
+        <nav aria-label={t('nav.label')}>
+          <Item to="/" icon="home">
+            {t('nav.home')}
+          </Item>
+          <Item to="/machines" icon="machines">
+            {t('nav.machines')}
+          </Item>
+          {data && data.guests.length > 0 && (
+            <ul className={`nav-guests ${inMachines ? 'open' : ''}`}>
+              {data.guests.map((g) => (
+                <li key={guestPath(g)}>
+                  <NavLink to={`/machines/${guestPath(g)}`}>
+                    <span className={`dot ${g.running ? 'on' : ''}`} aria-hidden="true" />
+                    <span className="ellipsis">{g.name}</span>
+                    <span className="sr-only">{t(g.running ? 'guest.running' : 'guest.stopped')}</span>
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
           )}
-          <div className="user-chip">
-            <div className="avatar">{user.slice(0, 2).toUpperCase()}</div>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div className="truncate" style={{ fontWeight: 600, fontSize: 13 }}>{user}</div>
-              <div className="muted" style={{ fontSize: 11.5 }}>v{version.current || '…'}</div>
-            </div>
-            <Button variant="ghost" size="sm" iconOnly icon={<LogOut size={15} />} onClick={onLogout} title="Sair" aria-label="Sair" />
+          {me.capabilities.admin && (
+            <Item to="/network" icon="network">
+              {t('nav.network')}
+            </Item>
+          )}
+        </nav>
+        <div className="sidebar-foot">
+          <LanguagePicker onChange={changeLanguage} />
+          <div className="account">
+            <span className="ellipsis strong">{me.userid}</span>
+            <Button onClick={logout}>{t('nav.logout')}</Button>
           </div>
         </div>
-      </nav>
-
-      <div className="main">
-        <header className="topbar">
-          <Button variant="ghost" iconOnly className="menu-btn" icon={<Menu size={18} />} onClick={() => setMenu(true)} aria-label="Menu" />
-          <div className="crumbs">WG Manager <ChevronRight size={14} /> <b>{TITLES[loc.pathname] || 'Dashboard'}</b></div>
-          <div style={{ marginLeft: 'auto' }} className="row">
-            <span className="conn" title={connected ? 'Eventos em tempo real conectados' : 'Reconectando…'}>
-              <span className={`dot ${connected ? 'live' : ''}`} style={{ color: connected ? 'var(--success)' : 'var(--warn)' }} />
-              <span className="hide-sm">{connected ? 'Ao vivo' : 'Reconectando'}</span>
-            </span>
-            <Button variant="ghost" iconOnly icon={theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />} onClick={toggleTheme} title="Alternar tema" aria-label="Alternar tema" />
-            <div style={{ position: 'relative' }}>
-              <Button variant="ghost" iconOnly icon={<Bell size={17} />} onClick={() => { setActivity(true); markRead() }} title="Atividade recente" aria-label="Atividade recente" />
-              {unread > 0 && <span style={{ position: 'absolute', top: 2, right: 2, pointerEvents: 'none' }}><Badge tone="danger">{unread > 9 ? '9+' : unread}</Badge></span>}
-            </div>
-          </div>
-        </header>
-        <main className="page"><Outlet context={{ user }} /></main>
       </div>
-
-      <Drawer open={activity} onClose={() => setActivity(false)} title="Atividade recente" sub="Operações do painel em tempo real">
-        <LogList logs={logs.slice(-150)} autoScroll />
-      </Drawer>
+      <main id="content" tabIndex={-1}>
+        {staleSince != null && (
+          <p className="notice warn" role="status">
+            {t('home.stale', { time: fmt.time(staleSince) })}
+          </p>
+        )}
+        <Outlet />
+      </main>
     </div>
-  )
+  );
 }

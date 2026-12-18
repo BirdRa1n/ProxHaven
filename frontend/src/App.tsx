@@ -1,53 +1,104 @@
-import { useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { Loader2 } from 'lucide-react'
-import { api } from './api/client'
-import { FeedbackProvider } from './ui'
-import { ActivityProvider } from './activity'
-import Layout from './Layout'
-import Login from './pages/Login'
-import Dashboard from './pages/Dashboard'
-import Forwards from './pages/Forwards'
-import Servers from './pages/Servers'
-import Guests from './pages/Guests'
-import Tunnels from './pages/Tunnels'
-import Credentials from './pages/Credentials'
-import Activity from './pages/Activity'
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router';
+import { ApiError, api, handleExpired } from './api/client';
+import { LiveProvider } from './api/live';
+import { SessionContext } from './api/session';
+import type { Me } from './api/types';
+import { type Language, setLanguage, useT } from './i18n';
+import { Layout } from './Layout';
+import { Console } from './pages/Console';
+import { Guest } from './pages/Guest';
+import { Home } from './pages/Home';
+import { Login } from './pages/Login';
+import { Machines } from './pages/Machines';
+import { Cloudflare } from './pages/network/Cloudflare';
+import { NetworkArea } from './pages/network/NetworkArea';
+import { Ports } from './pages/network/Ports';
+import { Takeover } from './pages/network/Takeover';
+import { Vps } from './pages/network/Vps';
+import { VpsDetail } from './pages/network/VpsDetail';
+import { Loading, Problem } from './ui';
 
-export default function App() {
-  const [user, setUser] = useState<string | null | undefined>(undefined)
+type Status = { kind: 'loading' } | { kind: 'login'; expired: boolean } | { kind: 'failed'; error: unknown } | { kind: 'ready'; me: Me };
+
+export function App() {
+  const [status, setStatus] = useState<Status>({ kind: 'loading' });
+
+  const load = useCallback(async () => {
+    try {
+      const me = await api.me();
+      if (me.language) setLanguage(me.language);
+      setStatus({ kind: 'ready', me });
+    } catch (error) {
+      if (!(error instanceof ApiError && error.code === 'auth.expired')) setStatus({ kind: 'failed', error });
+    }
+  }, []);
+
+  // O endereço não muda: depois de entrar, a pessoa volta para a mesma tela.
+  const expire = useCallback(
+    () => setStatus((s) => (s.kind === 'login' ? s : { kind: 'login', expired: s.kind === 'ready' })),
+    [],
+  );
 
   useEffect(() => {
-    api.me().then(r => setUser(r.username)).catch(() => setUser(null))
-    const onUnauthorized = () => setUser(null)
-    window.addEventListener('wgm:unauthorized', onUnauthorized)
-    return () => window.removeEventListener('wgm:unauthorized', onUnauthorized)
-  }, [])
+    handleExpired(expire);
+    void load();
+  }, [expire, load]);
 
-  if (user === undefined) {
-    return <div style={{ height: '100%', display: 'grid', placeItems: 'center' }}><Loader2 className="spin" style={{ animation: 'spin 0.8s linear infinite', color: 'var(--muted)' }} /></div>
-  }
+  const me = status.kind === 'ready' ? status.me : null;
+  const session = useMemo(
+    () =>
+      me && {
+        me,
+        changeLanguage(language: Language) {
+          setLanguage(language);
+          api.savePrefs(language).catch(() => {});
+        },
+        logout() {
+          const leave = () => setStatus({ kind: 'login', expired: false });
+          api.logout().then(leave, leave);
+        },
+      },
+    [me],
+  );
 
+  if (status.kind === 'loading') return <Loading />;
+  if (status.kind === 'failed') return <Problem error={status.error} onRetry={() => void load()} />;
+  if (status.kind === 'login') return <Login expired={status.expired} onDone={load} />;
   return (
-    <FeedbackProvider>
-      {!user ? <Login onLogin={setUser} /> : (
-        <ActivityProvider>
-          <BrowserRouter>
-            <Routes>
-              <Route element={<Layout user={user} onLogout={() => api.logout().finally(() => setUser(null))} />}>
-                <Route index element={<Dashboard />} />
-                <Route path="forwards" element={<Forwards />} />
-                <Route path="servers" element={<Servers />} />
-                <Route path="guests" element={<Guests />} />
-                <Route path="tunnels" element={<Tunnels />} />
-                <Route path="credentials" element={<Credentials />} />
-                <Route path="activity" element={<Activity />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
+    <SessionContext.Provider value={session}>
+      <LiveProvider onExpired={expire}>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route index element={<Home />} />
+              <Route path="machines" element={<Machines />} />
+              <Route path="machines/:node/:kind/:vmid" element={<Guest />} />
+              <Route path="machines/:node/:kind/:vmid/console" element={<Console />} />
+              <Route path="network" element={<NetworkArea />}>
+                <Route index element={<Navigate to="/network/ports" replace />} />
+                <Route path="ports" element={<Ports />} />
+                <Route path="vps" element={<Vps />} />
+                <Route path="vps/:id" element={<VpsDetail />} />
+                <Route path="cloudflare" element={<Cloudflare />} />
+                <Route path="takeover" element={<Takeover />} />
               </Route>
-            </Routes>
-          </BrowserRouter>
-        </ActivityProvider>
-      )}
-    </FeedbackProvider>
-  )
+              <Route path="migration" element={<Navigate to="/network/takeover" replace />} />
+              <Route path="*" element={<Missing />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </LiveProvider>
+    </SessionContext.Provider>
+  );
+}
+
+function Missing() {
+  const t = useT();
+  return (
+    <>
+      <h1>{t('app.page_missing')}</h1>
+      <Link to="/">{t('app.go_home')}</Link>
+    </>
+  );
 }

@@ -1,0 +1,31 @@
+name: Pacote
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    # A mesma base do Proxmox VE 9.
+    container: debian:trixie
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends ca-certificates curl dpkg-dev git gcc libc6-dev nodejs npm procps shellcheck xz-utils
+      - uses: actions/checkout@v4
+      - run: curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal && echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: packaging/test-setup.sh
+      - run: packaging/test-guest-tasks.sh
+      - run: npm ci --prefix frontend
+      - run: npm run build --prefix frontend
+      - run: cargo build --locked --release --bin proxhaven-web --bin proxhaven-helper
+      - run: cargo install --locked cargo-deb
+      - run: cargo deb --no-build --locked -p web --output dist/
+      - run: packaging/test-package.sh dist/*.deb
+      - run: cd dist && sha256sum *.deb > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proxhaven
+          path: dist/
+          if-no-files-found: error

@@ -1,0 +1,46 @@
+[Unit]
+Description=ProxHaven: painel web
+Documentation=https://github.com/BirdRa1n/WG-Manager
+Wants=proxhaven-helper.service network-online.target
+After=proxhaven-helper.service network-online.target tailscaled.service
+# O endereço escolhido pode demorar a existir depois de ligar o servidor: insiste sem limite.
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/proxhaven-web
+User=proxhaven
+Group=proxhaven
+StateDirectory=proxhaven
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=8192
+
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+ProtectSystem=strict
+InaccessiblePaths=-/etc/pve -/opt/wg-proxy-manager
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+[Install]
+WantedBy=multi-user.target

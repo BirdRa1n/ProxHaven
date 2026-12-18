@@ -1,78 +1,85 @@
-# WG Manager
+# ProxHaven
 
-Painel web para expor serviços do seu Proxmox na internet através de uma VPS pública e um túnel WireGuard, sem precisar de SSH nem de `iptables` à mão. Substitui os scripts `fw-manager` da VPS e do host.
+Painel alternativo para o Proxmox VE, escrito em Rust. Roda ao lado do painel oficial, em outra porta, e usa a própria API e as permissões do Proxmox.
 
-```
-Internet ──▶ VPS :443 ──DNAT──▶ wg0 ──▶ Host Proxmox 10.10.0.2 ──DNAT──▶ 192.168.1.138:443 (LXC/VM)
-                         └─────DNAT──▶ peer WireGuard 10.10.0.3 (container com túnel próprio)
-```
+> **Em desenvolvimento.** Ainda não há versão para uso. O plano geral está no [design da entrega 1](docs/superpowers/specs/2026-12-17-proxhaven-entrega-1-design.md).
 
-## Funcionalidades
+Projeto independente, sem afiliação com a Proxmox Server Solutions GmbH.
 
-- **Encaminhamentos**: escolha uma porta pública da VPS e o container ou VM de destino, que vem da lista do Proxmox com os IPs atuais. São dois modos:
-  - **via host Proxmox** (recomendado): a VPS envia ao host e o host entrega na LAN. Funciona com qualquer LXC ou VM, sem instalar nada neles.
-  - **direto**: a VPS entrega no IP WireGuard de um container que roda o próprio túnel.
-- **Importação do fw-manager**: lê as regras DNAT existentes na VPS e no host, junta os dois saltos e importa. Depois, se você quiser, limpa as linhas antigas.
-- **Estado ao vivo**: em cada regra, mostra se ela está aplicada na VPS e no host, avisa quando a porta já está em uso na VPS e aponta divergências.
-- **Servidores**: detecta o WireGuard e o gateway, lista os peers com handshake e tráfego, destaca peers órfãos (sem AllowedIPs) e permite removê-los.
-- **Containers e VMs**: lista tudo do cluster via `pvesh`. O modo opcional "WireGuard dentro do container" aloca o IP consultando os peers reais da VPS.
-- **Cloudflare Zero Trust**: cria túneis, rotas e CNAMEs e instala o `cloudflared` no container.
-- **Dashboard**: topologia, alertas acionáveis, tráfego WireGuard e atividade em tempo real (SSE).
-- Tema claro e escuro, layout responsivo.
+## Entrega 1
 
-## Como as regras são aplicadas
+- Login com a conta do Proxmox, incluindo segundo fator
+- Painel inicial, tela da máquina e gráficos de 24 horas
+- Ligar, desligar, reiniciar e console
+- Português do Brasil, inglês e espanhol
+- Simulação da migração do WG Manager, sem alterar nada
 
-Tudo o que o painel cria fica em cadeias próprias: `WGM-PRE` e `WGM-POST` (nat) e `WGM-FWD` (filter). Elas ficam ligadas no topo de PREROUTING, POSTROUTING e FORWARD.
+## Entrega 2
 
-A cada mudança, o painel reconstrói essas cadeias a partir do banco com `iptables-restore --noflush`, de forma atômica e idempotente. Assim, editar, desativar ou remover nunca deixa regra duplicada ou fantasma. Regras do fw-manager, do Docker e do Tailscale não são tocadas. Depois de aplicar, o painel persiste em `/etc/iptables/rules.v4`, com backup do original em `rules.v4.wgm-original`.
+- Área **Rede**, só para administradores: portas, VPS com WireGuard e túneis do Cloudflare
+- Portas encaminhadas da VPS para a máquina, direto ou pelo servidor, com o estado real de cada regra
+- Troca do WG Manager com volta automática em 2 minutos e "Voltar ao WG Manager" por 30 dias
 
-## Instalação / atualização (no host Proxmox, como root)
+Scripts da comunidade e Sites chegam nas entregas seguintes.
+
+## Instalação
+
+Para Proxmox VE 9 (Debian 13, amd64). Baixe o `.deb` e o `SHA256SUMS` da página de releases e, como root:
 
 ```bash
-git clone https://github.com/BirdRa1n/WG-Manager.git
-cd WG-Manager
-./install.sh
+sha256sum -c SHA256SUMS
+apt install ./proxhaven_*_amd64.deb
+proxhaven-setup
 ```
 
-O instalador:
-- copia os arquivos para `/opt/wg-proxy-manager` sem sobrescrever o banco, as chaves nem o `.env`;
-- faz backup do banco;
-- faz o build do frontend;
-- cria o serviço `wg-proxy-manager`.
+O `proxhaven-setup` pergunta em qual endereço atender, sugere o do Tailscale quando existe e inicia os serviços. A porta padrão é a 8787; o painel oficial continua na 8006. Entre com a sua conta do Proxmox.
 
-Para atualizar, rode o mesmo comando de novo.
+O pacote instala também `wireguard-tools`, `openssh-client` e `iptables`, e recomenda o `iptables-persistent`, que faz as regras voltarem depois de reiniciar o servidor.
 
-O login usa uma conta do Proxmox com o privilégio **`Sys.Modify` em `/`** (ex.: `root@pam`), porque o painel executa comandos como root.
+| | |
+|---|---|
+| Configuração | `/etc/proxhaven/config.toml` |
+| Dados | `/var/lib/proxhaven` |
+| Rede: banco, chave mestra e cópias da troca | `/var/lib/proxhaven-helper`, só root |
+| Registros | `journalctl -u proxhaven-web -u proxhaven-helper` |
+| Mudar o endereço | `proxhaven-setup` |
+| Remover, mantendo os dados | `apt remove proxhaven` |
+| Remover tudo | `apt purge proxhaven` (veja abaixo) |
 
-### Variáveis (`.env`)
+Opções do `config.toml`, todas opcionais: `listen`, `origin` (endereço público, quando há um proxy na frente), `tls_cert` e `tls_key` (certificado próprio), `pve_url`, `helper_socket` e `data_dir`.
 
-| Variável | Padrão | Descrição |
-|---|---|---|
-| `PANEL_HOST` | `0.0.0.0` | Interface de escuta. Prefira o IP do Tailscale ou da LAN |
-| `PANEL_PORT` | `8765` | Porta do painel |
-| `SECRET_KEY` | gerada | Assinatura das sessões. Se ficar vazia, é criada em `DATA_DIR/.secret_key` |
-| `REQUIRED_PRIVILEGE` | `Sys.Modify` | Privilégio do Proxmox exigido no login |
-| `COOKIE_SECURE` | `false` | `true` quando o painel estiver atrás de HTTPS |
-| `PROXMOX_HOST` / `PROXMOX_VERIFY_SSL` | `localhost` / `false` | API usada para validar o login |
-| `DATA_DIR`, `DB_PATH`, `SSH_KEYS_DIR` | `/opt/wg-proxy-manager…` | Onde ficam o banco e as chaves |
+O `apt purge` nunca apaga `/etc/wireguard` nem os arquivos do WG Manager. Enquanto houver regras `PXH-*` ativas, mantém também `/var/lib/proxhaven-helper`, porque sem a chave mestra não há como administrá-las. As cópias de segurança da troca sempre ficam.
 
-## Segurança
+**Guarde a chave mestra.** `/var/lib/proxhaven-helper/network.key` cifra as chaves SSH, as do WireGuard e os tokens do Cloudflare. Uma cópia do banco sem a chave não serve para restaurar.
 
-- Todo valor que chega a um comando passa por validação estrita. Os scripts vão por stdin e nunca por argv.
-- A sessão usa cookie `httpOnly` + `SameSite=Strict`. Há header anti-CSRF obrigatório, CSP e limite de tentativas de login.
-- A chave SSH de cada VPS é fixada no primeiro contato (TOFU). Se ela mudar, a conexão é recusada.
-- Banco, chaves e `.env` ficam com permissão 600/700. Tokens aparecem mascarados na interface.
+## Rede
 
-A análise completa do v1 e o plano de migração estão em [docs/AUDITORIA.md](docs/AUDITORIA.md).
+1. Em **Rede → VPS**, adicione a VPS com a chave SSH de um usuário com `sudo` sem senha (ou `root`) e confirme a impressão da identidade SSH que aparece.
+2. Instale o WireGuard pela tela, se ainda não houver, e conecte o servidor.
+3. Em **Rede → Portas**, escolha VPS, porta pública, protocolo, máquina e porta de destino. O caminho é automático: direto, se a máquina tem WireGuard com aquela VPS; pelo servidor, nos outros casos.
+
+As regras ficam nas cadeias `PXH-PRE`, `PXH-POST` e `PXH-FWD`, no servidor e nas VPS. Regras de outros programas não são alteradas. Nada é instalado nas VPS além do WireGuard, quando você pede.
+
+Com o WG Manager instalado, a área de rede é só leitura até a troca, na tela da troca. Cada passo é confirmado por você. Nada muda na rede até o passo "Assumir", e a máquina volta sozinha às regras antigas se você não confirmar em 2 minutos.
+
+## Como funciona
+
+- **`proxhaven-web`** atende o navegador, sem privilégios. Fala com a API do Proxmox usando a sessão de quem entrou, então cada pessoa vê e faz só o que o Proxmox permite.
+- **`proxhaven-helper`** roda como root, com poderes reduzidos, e aceita só uma lista fechada de pedidos por um socket local. Cada pedido de rede é conferido no Proxmox (`Sys.Modify` em `/`). Ele é o dono da rede: guarda o cadastro e os segredos, aplica as regras e fala com as VPS por `ssh` e com a API do Cloudflare. A unidade do systemd só libera escrita em `/etc/wireguard`, `/etc/iptables`, `/etc/sysctl.d` e no `ip_forward`.
+
+## WG Manager
+
+A partir da entrega 2, o ProxHaven assume o que o WG Manager fazia, pela tela de troca. O WG Manager fica parado, mas instalado, e pode ser religado pelo painel por 30 dias. O código dele continua na branch [`feature/v2-redesign`](https://github.com/BirdRa1n/WG-Manager/tree/feature/v2-redesign).
 
 ## Desenvolvimento
 
 ```bash
-python3 -m venv venv && venv/bin/pip install -r requirements.txt pytest
-venv/bin/python -m pytest backend/tests
-cd frontend && npm install && npm run dev        # proxy /api → :8765
-WGM_DEV_AUTH=1 DATA_DIR=/tmp/wgm venv/bin/python backend/main.py   # login sem senha, NUNCA em produção
+npm ci --prefix frontend && npm test --prefix frontend
+cargo clippy --all-targets && cargo test
+npm ci --prefix e2e && e2e/run.sh
 ```
+
+O `e2e/run.sh` sobe o painel contra um Proxmox simulado. Com `E2E_CHANNEL=chrome`, usa o Chrome instalado em vez do Chromium do Playwright.
 
 ## Licença
 

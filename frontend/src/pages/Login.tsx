@@ -1,80 +1,103 @@
-import { FormEvent, Fragment, useState } from 'react'
-import { ArrowRight, Cloud, Lock, Server, ShieldCheck, User } from 'lucide-react'
-import { api } from '../api/client'
-import { Button, Callout, Field } from '../ui'
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { api } from '../api/client';
+import type { Realm } from '../api/types';
+import { setLanguage, useT } from '../i18n';
+import { Button, LanguagePicker, Logo, Problem } from '../ui';
 
-export default function Login({ onLogin }: { onLogin: (user: string) => void }) {
-  const [username, setUsername] = useState('root@pam')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
+const LAST_REALM = 'proxhaven.realm';
 
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    setLoading(true)
-    setError('')
+export function Login({ expired, onDone }: { expired: boolean; onDone: () => Promise<void> }) {
+  const t = useT();
+  const [realms, setRealms] = useState<Realm[]>([]);
+  const [realm, setRealm] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [step, setStep] = useState<'password' | 'totp'>('password');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  const loadRealms = useCallback(() => {
+    setError(null);
+    api.realms().then((list) => {
+      setRealms(list);
+      const last = localStorage.getItem(LAST_REALM);
+      setRealm((list.find((r) => r.id === last) ?? list.find((r) => r.default) ?? list[0])?.id ?? '');
+    }, setError);
+  }, []);
+  useEffect(loadRealms, [loadRealms]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
     try {
-      const r = await api.login(username, password)
-      onLogin(r.username)
-    } catch (e: any) {
-      setError(e.message)
-      setLoading(false)
+      const reply = step === 'totp' ? await api.totp(code) : await api.login(username.trim(), realm, password);
+      setPassword('');
+      if (reply.totp) {
+        setStep('totp');
+      } else {
+        localStorage.setItem(LAST_REALM, realm);
+        await onDone();
+      }
+    } catch (problem) {
+      setError(problem);
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
-    <div className="login">
-      <div className="login-art">
-        <div className="grid-bg" />
-        <div className="brand" style={{ position: 'relative', padding: 0 }}>
-          <div className="brand-mark" style={{ width: 38, height: 38 }}>
-            <svg width="20" height="20" viewBox="0 0 32 32"><path d="M6 10l5 13 5-9 5 9 5-13" stroke="white" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          </div>
-          <div><div className="brand-name" style={{ fontSize: 17 }}>WG Manager</div><div className="brand-sub">WireGuard · Proxmox · Cloudflare</div></div>
-        </div>
-        <div style={{ position: 'relative', maxWidth: 480 }}>
-          <h2 style={{ fontSize: 34, lineHeight: 1.15, fontWeight: 750, letterSpacing: '-0.035em' }}>
-            Exponha seus serviços do homelab com <span style={{ color: 'var(--primary)' }}>uma porta</span>, não com um script.
-          </h2>
-          <p className="text-2" style={{ marginTop: 14, fontSize: 15 }}>
-            VPS pública, túnel WireGuard e DNAT no Proxmox — configurados, verificados e persistidos de ponta a ponta.
-          </p>
-          <div className="pipeline" style={{ marginTop: 28, background: 'color-mix(in srgb, var(--surface) 70%, transparent)' }}>
-            {[{ ic: Cloud, n: 'Internet', a: ':443' }, { ic: Server, n: 'VPS', a: 'wg0' }, { ic: ShieldCheck, n: 'Proxmox', a: '192.168.1.x' }].map((s, i) => (
-              <Fragment key={s.n}>
-                {i > 0 && <svg width="54" height="14"><line x1="2" x2="52" y1="7" y2="7" stroke="var(--success)" strokeWidth="2" strokeDasharray="4 4" style={{ animation: 'flow 1s linear infinite' }} /></svg>}
-                <div className="node"><div className="node-ic"><s.ic size={18} /></div><div className="n">{s.n}</div><div className="a">{s.a}</div></div>
-              </Fragment>
-            ))}
-          </div>
-        </div>
-        <div className="muted" style={{ position: 'relative', fontSize: 12 }}>Autenticação via Proxmox VE · requer privilégio de administrador</div>
-      </div>
-
-      <div className="login-form">
-        <form className="login-box" onSubmit={submit}>
-          <div>
-            <h1 style={{ fontSize: 24, fontWeight: 700 }}>Entrar</h1>
-            <p className="text-2" style={{ marginTop: 4 }}>Use sua conta do Proxmox (ex.: <code>root@pam</code>).</p>
-          </div>
-          {error && <Callout tone="danger">{error}</Callout>}
-          <Field label="Usuário">
-            <div className="input-group">
-              <span className="addon"><User size={14} /></span>
-              <input className="input" value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" required autoFocus />
-            </div>
-          </Field>
-          <Field label="Senha">
-            <div className="input-group">
-              <span className="addon"><Lock size={14} /></span>
-              <input className="input" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required />
-            </div>
-          </Field>
-          <Button variant="primary" size="lg" type="submit" loading={loading} style={{ width: '100%' }}>
-            Entrar <ArrowRight size={16} />
+    <main className="login">
+      <form className="card" onSubmit={submit}>
+        <Logo />
+        <h1>{t(step === 'totp' ? 'login.totp_title' : 'login.title')}</h1>
+        <p className="muted">{t(step === 'totp' ? 'login.totp_hint' : 'login.hint')}</p>
+        {expired && !error && <p className="notice">{t('login.expired')}</p>}
+        {error != null && <Problem error={error} onRetry={realms.length === 0 ? loadRealms : undefined} />}
+        {step === 'password' ? (
+          <>
+            <label>
+              {t('login.user')}
+              <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus />
+            </label>
+            <label>
+              {t('login.password')}
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+            </label>
+            <label>
+              {t('login.realm')}
+              <select value={realm} onChange={(e) => setRealm(e.target.value)} required>
+                {realms.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.comment ?? r.id}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
+        ) : (
+          <label>
+            {t('login.code')}
+            <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" required autoFocus />
+          </label>
+        )}
+        <Button type="submit" variant="primary" disabled={busy}>
+          {t(step === 'totp' ? 'login.verify' : 'login.submit')}
+        </Button>
+        {step === 'totp' && (
+          <Button
+            onClick={() => {
+              setStep('password');
+              setCode('');
+              setError(null);
+            }}
+          >
+            {t('login.back')}
           </Button>
-        </form>
-      </div>
-    </div>
-  )
+        )}
+        <LanguagePicker onChange={setLanguage} />
+      </form>
+    </main>
+  );
 }

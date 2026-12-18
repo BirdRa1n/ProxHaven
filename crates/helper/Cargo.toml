@@ -1,0 +1,43 @@
+[package]
+name = "helper"
+description = "Serviço root do ProxHaven, com operações fechadas"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+aws-lc-rs.workspace = true
+base64.workspace = true
+cloudflare.workspace = true
+futures-util.workspace = true
+ipnet.workspace = true
+legacy.workspace = true
+network.workspace = true
+protocol.workspace = true
+pve-client.workspace = true
+rusqlite.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+cf-mock.workspace = true
+pve-mock.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+
+[[bin]]
+name = "proxhaven-helper"
+path = "src/main.rs"
