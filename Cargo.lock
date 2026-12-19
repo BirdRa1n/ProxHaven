@@ -250,7 +250,7 @@ dependencies = [
 
 [[package]]
 name = "cf-mock"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "axum",
  "serde_json",
@@ -277,7 +277,7 @@ dependencies = [
 
 [[package]]
 name = "cloudflare"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "cf-mock",
  "network",
@@ -499,7 +499,7 @@ checksum = "64cd1e32ddd350061ae6edb1b082d7c54915b5c672c389143b9a63403a109f24"
 
 [[package]]
 name = "files"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "rustix",
  "serde",
@@ -680,7 +680,7 @@ dependencies = [
 
 [[package]]
 name = "helper"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "aws-lc-rs",
  "base64 0.22.1",
@@ -1022,7 +1022,7 @@ dependencies = [
 
 [[package]]
 name = "lab"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "helper",
  "network",
@@ -1039,7 +1039,7 @@ checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
 
 [[package]]
 name = "legacy"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "rusqlite",
  "serde",
@@ -1150,7 +1150,7 @@ dependencies = [
 
 [[package]]
 name = "network"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "base64 0.22.1",
  "ipnet",
@@ -1324,7 +1324,7 @@ dependencies = [
 
 [[package]]
 name = "protocol"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "files",
  "ipnet",
@@ -1337,7 +1337,7 @@ dependencies = [
 
 [[package]]
 name = "pve-client"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "futures-util",
  "hyper",
@@ -1357,7 +1357,7 @@ dependencies = [
 
 [[package]]
 name = "pve-mock"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "axum",
  "axum-server",
@@ -2201,7 +2201,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "tools"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "aws-lc-rs",
  "files",
@@ -2509,7 +2509,7 @@ dependencies = [
 
 [[package]]
 name = "web"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "axum",
  "axum-server",

@@ -2,6 +2,14 @@
 
 All notable changes to ProxHaven are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/). Until `1.0`, a minor version may change the HTTP API.
 
+## [0.4.1] - 2026-12-19
+
+A small release to exercise updating from the dashboard. The panel itself works exactly as in 0.4.0.
+
+### Changed
+
+- Development builds take far less disk space: the `target` folder went from more than 50 GB to about 2 GB.
+
 ## [0.4.0] - 2026-12-19
 
 The first packaged release.

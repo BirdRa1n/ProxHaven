@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/BirdRa1n/ProxHaven/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/BirdRa1n/ProxHaven/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-ff6a2b?style=flat-square">
+  <img alt="Version 0.4.1" src="https://img.shields.io/badge/version-0.4.1-ff6a2b?style=flat-square">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3ec5e6?style=flat-square"></a>
   <img alt="Rust 1.95 or newer" src="https://img.shields.io/badge/rust-1.95%2B-ff6a2b?style=flat-square&logo=rust&logoColor=white">
   <img alt="Proxmox VE 9" src="https://img.shields.io/badge/Proxmox%20VE-9-e57000?style=flat-square&logo=proxmox&logoColor=white">
