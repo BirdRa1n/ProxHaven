@@ -15,7 +15,7 @@ use protocol::tools::{HostInterface, HostNet, HostNetOp, ToolCode, V4, V6};
 use rustix::fs::{FlockOperation, flock};
 use serde::{Deserialize, Serialize};
 
-use crate::interfaces::{Declared, edit, edit_hosts, parse, revision};
+use crate::interfaces::{Declared, EditError, edit, edit_hosts, parse, revision};
 use crate::run::run;
 use crate::{Config, Refusal, usage};
 
@@ -204,6 +204,14 @@ async fn apply(config: &Config, seen: &str, name: &str, on: bool, v4: &V4, v6: &
     if new == text {
         return Ok(());
     }
+    // Desligar a ponte a apaga, e as máquinas ligadas nela ficariam sem rede até reiniciar.
+    let turned_off = before.enabled && !on;
+    if turned_off {
+        let ports = run(config, "ip", &["-j", "link", "show", "master", name], QUICK).await?;
+        if usage::has_guests(&ports.stdout) {
+            return Err(Refusal::with(ToolCode::NetInvalid, EditError::InUse.reason()));
+        }
+    }
     let mut hosts = fs::read_to_string(&config.hosts).map_err(failed)?;
     let moves =
         [(before.v4.as_ref().and_then(fixed_v4), fixed_v4(v4)), (before.v6.as_ref().and_then(fixed_v6), fixed_v6(v6))];
@@ -221,6 +229,10 @@ async fn apply(config: &Config, seen: &str, name: &str, on: bool, v4: &V4, v6: &
     files.back_up(&pending).map_err(failed)?;
     let change = async {
         arm(config, &pending).await?;
+        if turned_off {
+            // Aplicar o arquivo não desliga uma interface que só deixou de ser automática.
+            system(config, &["ifdown", name]).await?;
+        }
         replace(&config.interfaces, new.as_bytes()).map_err(failed)?;
         replace(&config.hosts, hosts.as_bytes()).map_err(failed)?;
         reload(config).await
@@ -245,10 +257,14 @@ async fn arm(config: &Config, pending: &Pending) -> Result<(), Refusal> {
     if armed.ok() { Ok(()) } else { Err(Refusal::with(ToolCode::NetFailed, armed.last_line())) }
 }
 
-/// Aplica o arquivo. Roda numa unidade própria para o cliente DHCP que ele inicia não morrer junto
-/// com este serviço.
 async fn reload(config: &Config) -> Result<(), Refusal> {
-    let args = ["--quiet", "--collect", "--wait", "--pipe", "--property=KillMode=process", "ifreload", "-a"];
+    system(config, &["ifreload", "-a"]).await
+}
+
+/// Roda numa unidade própria, para o cliente DHCP que o comando inicia não morrer junto com este serviço.
+async fn system(config: &Config, command: &[&str]) -> Result<(), Refusal> {
+    let mut args = vec!["--quiet", "--collect", "--wait", "--pipe", "--property=KillMode=process"];
+    args.extend(command);
     let output = run(config, "systemd-run", &args, RELOAD).await?;
     if output.ok() { Ok(()) } else { Err(Refusal::with(ToolCode::NetFailed, output.last_line())) }
 }

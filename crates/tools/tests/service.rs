@@ -323,3 +323,23 @@ async fn refuses_to_change_over_something_else() {
     fs::remove_file(fx.root.join("interfaces.new")).unwrap();
     assert_eq!(fx.change("192.0.2.0/24").await.unwrap_err(), (ToolCode::NetInvalid, Some("address".into())));
 }
+
+#[tokio::test]
+async fn a_bridge_in_use_is_not_turned_off() {
+    let fx = fx().await;
+    let text = format!("{INTERFACES}\nauto enp2s0\niface enp2s0 inet dhcp\n");
+    fs::write(fx.root.join("interfaces"), text).unwrap();
+    let revision = fx.net(HostNetOp::Show).await.unwrap().revision;
+    let off = |name: &str, v4| HostNetOp::Apply {
+        revision: revision.clone(),
+        name: name.into(),
+        enabled: false,
+        v4,
+        v6: V6::Off,
+    };
+    let fixed = V4::Static { address: "192.0.2.10/24".parse().unwrap(), gateway: Some("192.0.2.1".parse().unwrap()) };
+    assert_eq!(fx.net(off("vmbr0", fixed)).await.unwrap_err(), (ToolCode::NetInvalid, Some("in_use".into())));
+    let net = fx.net(off("enp2s0", V4::Dhcp)).await.unwrap();
+    assert!(!net.interfaces[2].enabled);
+    assert!(fx.read("log").contains("ifdown enp2s0"));
+}

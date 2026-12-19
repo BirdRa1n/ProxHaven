@@ -60,3 +60,13 @@ pub fn main_interface(json: &str) -> Option<String> {
     }
     serde_json::from_str::<Vec<Route>>(json).ok()?.into_iter().next().map(|r| r.dev)
 }
+
+/// Há placa de rede de máquina virtual ou container entre as portas, de `ip -j link show master`.
+pub fn has_guests(json: &str) -> bool {
+    #[derive(Deserialize)]
+    struct Port {
+        ifname: String,
+    }
+    let ports: Vec<Port> = serde_json::from_str(json).unwrap_or_default();
+    ports.iter().any(|p| ["veth", "tap", "fwpr"].iter().any(|kind| p.ifname.starts_with(kind)))
+}

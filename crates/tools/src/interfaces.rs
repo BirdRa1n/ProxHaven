@@ -11,7 +11,7 @@ use ipnet::{IpNet, Ipv4Net, Ipv6Net};
 use protocol::tools::{V4, V6};
 
 /// Opções que definem o endereço, e que a edição substitui.
-const ADDRESS_KEYS: [&str; 5] = ["address", "netmask", "gateway", "broadcast", "network"];
+const ADDRESS_KEYS: [&str; 7] = ["address", "netmask", "gateway", "broadcast", "network", "accept-ra", "autoconf"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Declared {
@@ -36,6 +36,8 @@ pub enum EditError {
     GatewayTaken,
     /// Faz parte de uma ponte ou agregação, que é quem tem o endereço.
     Port,
+    /// Há máquinas ligadas nesta ponte.
+    InUse,
 }
 
 impl EditError {
@@ -46,6 +48,7 @@ impl EditError {
             Self::Gateway => "gateway",
             Self::GatewayTaken => "gateway_taken",
             Self::Port => "port",
+            Self::InUse => "in_use",
         }
     }
 }
@@ -255,8 +258,10 @@ fn v4_lines(v4: &V4) -> (&'static str, Vec<String>) {
 
 fn v6_lines(v6: &V6) -> (&'static str, Vec<String>) {
     match v6 {
-        V6::Off => ("manual", Vec::new()),
-        V6::Auto => ("auto", Vec::new()),
+        // Sem isto, o kernel ainda aceitaria o endereço anunciado pelo roteador.
+        V6::Off => ("manual", vec!["\taccept-ra 0".into(), "\tautoconf 0".into()]),
+        // Com 2, vale também num servidor que repassa pacotes, como o que tem WireGuard.
+        V6::Auto => ("auto", vec!["\taccept-ra 2".into(), "\tautoconf 1".into()]),
         V6::Dhcp => ("dhcp", Vec::new()),
         V6::Static { address, gateway } => ("static", fixed(address, gateway.as_ref())),
     }

@@ -84,7 +84,9 @@ fn ipv6_is_a_stanza_of_its_own() {
     assert_eq!(parse(&out)[1].kind, "bridge");
     let auto = edit(&out, "vmbr0", true, &current(), &V6::Auto).unwrap();
     assert_eq!(parse(&auto)[1].v6, Some(V6::Auto));
-    assert!(!auto.contains("2001:db8"));
+    assert!(!auto.contains("2001:db8") && auto.contains("\taccept-ra 2\n"));
+    let none = edit(&auto, "vmbr0", true, &current(), &V6::Off).unwrap();
+    assert!(none.contains("iface vmbr0 inet6 manual\n\taccept-ra 0\n\tautoconf 0\n"), "{none}");
     let off = edit(&auto, "vmbr0", true, &V4::Off, &V6::Auto).unwrap();
     assert_eq!((&parse(&off)[1].v4, &parse(&off)[1].v6), (&Some(V4::Off), &Some(V6::Auto)));
 }
