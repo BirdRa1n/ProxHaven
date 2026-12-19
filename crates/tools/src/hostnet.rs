@@ -206,9 +206,9 @@ async fn apply(config: &Config, seen: &str, name: &str, on: bool, v4: &V4, v6: &
     }
     // Desligar a ponte a apaga, e as máquinas ligadas nela ficariam sem rede até reiniciar.
     let turned_off = before.enabled && !on;
-    if turned_off {
+    if turned_off && before.kind == "bridge" {
         let ports = run(config, "ip", &["-j", "link", "show", "master", name], QUICK).await?;
-        if usage::has_guests(&ports.stdout) {
+        if !ports.ok() || usage::has_guests(&ports.stdout) {
             return Err(Refusal::with(ToolCode::NetInvalid, EditError::InUse.reason()));
         }
     }

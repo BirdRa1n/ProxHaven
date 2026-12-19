@@ -59,7 +59,7 @@ async fn fx() -> Fx {
     script("docker", include_str!("docker.sh"));
     script(
         "ip",
-        "case \"$*\" in *route*) echo '[{\"dev\":\"vmbr0\"}]';; *) echo '[{\"ifname\":\"vmbr0\",\"flags\":[\"LOWER_UP\"],\"address\":\"02:00:00:00:00:01\",\"addr_info\":[{\"local\":\"192.0.2.10\",\"prefixlen\":24,\"scope\":\"global\"},{\"local\":\"fe80::1\",\"prefixlen\":64,\"scope\":\"link\"}],\"stats64\":{\"rx\":{\"bytes\":10},\"tx\":{\"bytes\":20}}}]';; esac",
+        "case \"$*\" in *master*) echo '[{\"ifname\":\"veth201i0\"}]';; *route*) echo '[{\"dev\":\"vmbr0\"}]';; *) echo '[{\"ifname\":\"vmbr0\",\"flags\":[\"LOWER_UP\"],\"address\":\"02:00:00:00:00:01\",\"addr_info\":[{\"local\":\"192.0.2.10\",\"prefixlen\":24,\"scope\":\"global\"},{\"local\":\"fe80::1\",\"prefixlen\":64,\"scope\":\"link\"}],\"stats64\":{\"rx\":{\"bytes\":10},\"tx\":{\"bytes\":20}}}]';; esac",
     );
     script("systemctl", "");
     script("timeout", "shift; exec \"$@\"");
