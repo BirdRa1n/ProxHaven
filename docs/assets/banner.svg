@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-labelledby="t d">
+  <title id="t">ProxHaven</title>
+  <desc id="d">A modern control panel for Proxmox VE, written in Rust. Animated illustration of the dashboard.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d0d10"/>
+      <stop offset="1" stop-color="#060607"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.18" cy="0.2" r="0.6">
+      <stop offset="0" stop-color="#ff6a2b" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ff6a2b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff6a2b" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ff6a2b" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="ticks" width="6" height="22" patternUnits="userSpaceOnUse">
+      <rect width="3" height="22" fill="#2a2a31"/>
+    </pattern>
+    <pattern id="ticksOn" width="6" height="22" patternUnits="userSpaceOnUse">
+      <rect width="3" height="22" fill="#ff6a2b"/>
+    </pattern>
+    <pattern id="ticksCyan" width="6" height="22" patternUnits="userSpaceOnUse">
+      <rect width="3" height="22" fill="#3ec5e6"/>
+    </pattern>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.035"/>
+    </pattern>
+    <clipPath id="frame"><rect x="20" y="20" width="1240" height="380" rx="22"/></clipPath>
+    <style>
+      .title { font: 700 64px 'Inter', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; fill: #ededef; letter-spacing: -2px; }
+      .tag { font: 400 22px 'Inter', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; fill: #a1a1aa; }
+      .chip { font: 600 13px 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace; }
+      .mono { font: 400 13px 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace; fill: #c9c9cf; }
+      .label { font: 500 13px 'Inter', 'Segoe UI', Arial, sans-serif; fill: #9a9aa3; }
+      .value { font: 600 26px 'Inter', 'Segoe UI', Arial, sans-serif; fill: #ededef; }
+      .rise { animation: rise 0.9s cubic-bezier(.2,.8,.2,1) both; }
+      .d1 { animation-delay: .15s } .d2 { animation-delay: .3s } .d3 { animation-delay: .45s } .d4 { animation-delay: .6s }
+      .line { stroke-dasharray: 900; stroke-dashoffset: 900; animation: draw 2.6s .6s ease-out forwards, breathe 6s 3.2s ease-in-out infinite; }
+      .line2 { stroke-dasharray: 900; stroke-dashoffset: 900; animation: draw 2.6s .9s ease-out forwards; }
+      .fill { opacity: 0; animation: fade 1.2s 2.2s ease forwards; }
+      .meter { animation: grow 1.8s 1s cubic-bezier(.2,.8,.2,1) both; transform-origin: left; transform-box: fill-box; }
+      .meter2 { animation: grow 1.8s 1.3s cubic-bezier(.2,.8,.2,1) both; transform-origin: left; transform-box: fill-box; }
+      .ping { animation: ping 1.8s ease-out infinite; transform-origin: center; transform-box: fill-box; }
+      .caret { animation: blink 1s steps(1) infinite; }
+      .l1 { opacity: 0; animation: fade .3s 1.4s forwards } .l2 { opacity: 0; animation: fade .3s 2.0s forwards }
+      .l3 { opacity: 0; animation: fade .3s 2.6s forwards } .l4 { opacity: 0; animation: fade .3s 3.2s forwards }
+      .scan { animation: scan 7s linear infinite; }
+      @keyframes rise { from { transform: translateY(14px) } }
+      @keyframes draw { to { stroke-dashoffset: 0 } }
+      @keyframes fade { to { opacity: 1 } }
+      @keyframes grow { from { transform: scaleX(0) } }
+      @keyframes ping { 0% { opacity: .9; transform: scale(1) } 100% { opacity: 0; transform: scale(3.2) } }
+      @keyframes blink { 50% { opacity: 0 } }
+      @keyframes breathe { 50% { opacity: .75 } }
+      @keyframes scan { from { transform: translateX(-200px) } to { transform: translateX(1400px) } }
+      @media (prefers-reduced-motion: reduce) {
+        * { animation: none !important; opacity: 1 !important; stroke-dashoffset: 0 !important; }
+      }
+    </style>
+  </defs>
+
+  <rect width="1280" height="420" fill="#060607"/>
+  <g clip-path="url(#frame)">
+    <rect x="20" y="20" width="1240" height="380" fill="url(#bg)"/>
+    <rect x="20" y="20" width="1240" height="380" fill="url(#grid)"/>
+    <rect x="20" y="20" width="1240" height="380" fill="url(#glow)"/>
+    <rect class="scan" x="0" y="20" width="120" height="380" fill="#ff6a2b" opacity="0.035"/>
+  </g>
+  <rect x="20.5" y="20.5" width="1239" height="379" rx="22" fill="none" stroke="#1f1f24"/>
+
+  <!-- Brand -->
+  <g class="rise">
+    <rect x="72" y="76" width="64" height="64" rx="18" fill="#ff6a2b"/>
+    <path d="M88 124v-12a16 16 0 0 1 32 0v12M98 124v-10a6 6 0 0 1 12 0v10" fill="none" stroke="#160700" stroke-width="6" stroke-linecap="round"/>
+    <text x="156" y="129" class="title">ProxHaven</text>
+  </g>
+  <g class="rise d1">
+    <text x="74" y="194" class="tag">A fast, secure control panel for Proxmox VE.</text>
+    <text x="74" y="226" class="tag">Machines, consoles, networks and tasks.</text>
+  </g>
+
+  <!-- Chips -->
+  <g class="rise d2">
+    <rect x="74" y="262" width="118" height="32" rx="8" fill="#1d0f09" stroke="#5a2410"/>
+    <text x="133" y="283" text-anchor="middle" class="chip" fill="#ff8a57">Rust · Axum</text>
+    <rect x="202" y="262" width="138" height="32" rx="8" fill="#111114" stroke="#2a2a31"/>
+    <text x="271" y="283" text-anchor="middle" class="chip" fill="#c9c9cf">React · Vite</text>
+    <rect x="350" y="262" width="132" height="32" rx="8" fill="#111114" stroke="#2a2a31"/>
+    <text x="416" y="283" text-anchor="middle" class="chip" fill="#c9c9cf">Proxmox VE 9</text>
+    <rect x="74" y="304" width="136" height="32" rx="8" fill="#111114" stroke="#2a2a31"/>
+    <text x="142" y="325" text-anchor="middle" class="chip" fill="#c9c9cf">WireGuard</text>
+    <rect x="220" y="304" width="136" height="32" rx="8" fill="#111114" stroke="#2a2a31"/>
+    <text x="288" y="325" text-anchor="middle" class="chip" fill="#c9c9cf">Cloudflare</text>
+    <rect x="366" y="304" width="116" height="32" rx="8" fill="#0f2a1f" stroke="#1f5a47"/>
+    <text x="424" y="325" text-anchor="middle" class="chip" fill="#4ade9e">PT · EN · ES</text>
+  </g>
+
+  <!-- Dashboard card: chart -->
+  <g class="rise d2">
+    <rect x="560" y="64" width="400" height="200" rx="14" fill="#111114" stroke="#1f1f24"/>
+    <text x="582" y="94" class="label">Processor by machine</text>
+    <circle cx="924" cy="89" r="4" fill="#4ade9e"/>
+    <circle class="ping" cx="924" cy="89" r="4" fill="#4ade9e"/>
+    <g stroke="#1f1f24" stroke-dasharray="3 4">
+      <line x1="582" x2="938" y1="130" y2="130"/>
+      <line x1="582" x2="938" y1="180" y2="180"/>
+      <line x1="582" x2="938" y1="230" y2="230"/>
+    </g>
+    <path class="fill" d="M582 214 C612 206 630 170 660 178 S712 214 742 190 S792 122 822 140 S872 196 902 160 L938 150 L938 240 L582 240 Z" fill="url(#area)"/>
+    <path class="line" d="M582 214 C612 206 630 170 660 178 S712 214 742 190 S792 122 822 140 S872 196 902 160 L938 150" fill="none" stroke="#ff6a2b" stroke-width="2.5" stroke-linecap="round"/>
+    <path class="line2" d="M582 228 C620 222 640 206 672 212 S730 230 760 218 S810 190 842 200 S892 222 938 206" fill="none" stroke="#3ec5e6" stroke-width="2" stroke-linecap="round"/>
+  </g>
+
+  <!-- KPI cards -->
+  <g class="rise d3">
+    <rect x="980" y="64" width="232" height="96" rx="14" fill="#111114" stroke="#1f1f24"/>
+    <text x="1000" y="92" class="label">Machines running</text>
+    <text x="1000" y="134" class="value">5<tspan fill="#8a8a93" font-size="16" font-weight="400"> / 6</tspan></text>
+    <rect x="1124" y="116" width="72" height="22" rx="6" fill="#0f2a1f"/>
+    <text x="1160" y="131" text-anchor="middle" class="chip" fill="#4ade9e" font-size="11">live</text>
+
+    <rect x="980" y="168" width="232" height="96" rx="14" fill="#111114" stroke="#1f1f24"/>
+    <text x="1000" y="196" class="label">Memory</text>
+    <text x="1000" y="238" class="value">21.4 GB</text>
+    <rect x="1124" y="220" width="72" height="22" rx="6" fill="#33200b"/>
+    <text x="1160" y="235" text-anchor="middle" class="chip" fill="#ffb35c" font-size="11">+3.7 GB</text>
+  </g>
+
+  <!-- Gauges -->
+  <g class="rise d3">
+    <rect x="560" y="276" width="320" height="100" rx="14" fill="#111114" stroke="#1f1f24"/>
+    <text x="580" y="302" class="label">CPU</text>
+    <text x="860" y="302" text-anchor="end" class="label" style="fill:#ededef">38%</text>
+    <rect x="580" y="310" width="280" height="14" fill="url(#ticks)"/>
+    <rect class="meter" x="580" y="310" width="108" height="14" fill="url(#ticksOn)"/>
+    <text x="580" y="346" class="label">Memory</text>
+    <text x="860" y="346" text-anchor="end" class="label" style="fill:#ededef">34%</text>
+    <rect x="580" y="354" width="280" height="14" fill="url(#ticks)"/>
+    <rect class="meter2" x="580" y="354" width="96" height="14" fill="url(#ticksCyan)"/>
+  </g>
+
+  <!-- Terminal -->
+  <g class="rise d4">
+    <rect x="892" y="276" width="320" height="100" rx="14" fill="#08080a" stroke="#1f1f24"/>
+    <circle cx="912" cy="292" r="4" fill="#ff8b8b"/><circle cx="926" cy="292" r="4" fill="#ffb35c"/><circle cx="940" cy="292" r="4" fill="#4ade9e"/>
+    <text x="908" y="316" class="mono l1"><tspan fill="#4ade9e">root@pve</tspan>:~# vzdump 202</text>
+    <text x="908" y="334" class="mono l2">INFO:  60% (19.2 GiB of 32 GiB)</text>
+    <text x="908" y="352" class="mono l3">INFO: 100% … 819 MiB/s</text>
+    <text x="908" y="370" class="mono l4" style="fill:#4ade9e">TASK OK<tspan class="caret" fill="#ff6a2b"> ▋</tspan></text>
+  </g>
+</svg>

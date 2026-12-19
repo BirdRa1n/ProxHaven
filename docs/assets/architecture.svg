@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 600" width="1280" height="600" role="img" aria-labelledby="t d">
+  <title id="t">ProxHaven architecture</title>
+  <desc id="d">The browser talks HTTPS to proxhaven-web, an unprivileged service that calls the Proxmox VE API with each user's own ticket. Network changes go through a Unix socket to proxhaven-helper, a root service with a closed list of operations that manages iptables and WireGuard on the host, VPS servers over SSH, the Cloudflare API and tasks inside containers.</desc>
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.03"/>
+    </pattern>
+    <radialGradient id="glow" cx="0.5" cy="0.45" r="0.55">
+      <stop offset="0" stop-color="#ff6a2b" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#ff6a2b" stop-opacity="0"/>
+    </radialGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#5b5b66"/>
+    </marker>
+    <style>
+      .h { font: 600 18px 'Inter', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; fill: #ededef; }
+      .s { font: 400 13px 'Inter', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; fill: #a1a1aa; }
+      .m { font: 500 12px 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace; fill: #8a8a93; }
+      .k { font: 600 11px 'Inter', 'Segoe UI', Arial, sans-serif; letter-spacing: 1.4px; fill: #8a8a93; }
+      .box { fill: #111114; stroke: #1f1f24; }
+      .hot { fill: #140c08; stroke: #5a2410; }
+      .wire { fill: none; stroke: #2e2e36; stroke-width: 2; }
+      .flow { fill: none; stroke-width: 2; stroke-dasharray: 6 10; animation: flow 1.2s linear infinite; }
+      .orange { stroke: #ff6a2b; } .cyan { stroke: #3ec5e6; } .green { stroke: #4ade9e; } .violet { stroke: #a78bfa; }
+      .rise { animation: rise .8s cubic-bezier(.2,.8,.2,1) both; }
+      .r1 { animation-delay: .1s } .r2 { animation-delay: .25s } .r3 { animation-delay: .4s } .r4 { animation-delay: .55s } .r5 { animation-delay: .7s }
+      .pulse { animation: pulse 2.4s ease-in-out infinite; }
+      @keyframes flow { to { stroke-dashoffset: -32 } }
+      @keyframes rise { from { transform: translateY(12px) } }
+      @keyframes pulse { 50% { opacity: .45 } }
+      @media (prefers-reduced-motion: reduce) { * { animation: none !important } }
+    </style>
+  </defs>
+
+  <rect width="1280" height="600" rx="22" fill="#0b0b0d"/>
+  <rect width="1280" height="600" rx="22" fill="url(#grid)"/>
+  <rect width="1280" height="600" rx="22" fill="url(#glow)"/>
+  <rect x=".5" y=".5" width="1279" height="599" rx="22" fill="none" stroke="#1f1f24"/>
+
+  <!-- Zones -->
+  <text x="40" y="44" class="k">YOUR DEVICE</text>
+  <text x="330" y="44" class="k">PROXMOX VE HOST</text>
+  <rect x="316" y="58" width="604" height="510" rx="16" fill="none" stroke="#26262c" stroke-dasharray="4 6"/>
+  <text x="960" y="44" class="k">MANAGED RESOURCES</text>
+
+  <!-- Wires (static) -->
+  <path id="w1" class="wire" d="M262 170 H372" marker-end="url(#arrow)"/>
+  <path id="w2" class="wire" d="M620 140 H698" marker-end="url(#arrow)"/>
+  <path id="w3" class="wire" d="M496 232 V346" marker-end="url(#arrow)"/>
+  <path id="w4" class="wire" d="M620 420 C950 420 920 116 960 116" marker-end="url(#arrow)"/>
+  <path id="w5" class="wire" d="M620 430 C740 430 760 232 960 232" marker-end="url(#arrow)"/>
+  <path id="w6" class="wire" d="M620 444 C780 444 800 348 960 348" marker-end="url(#arrow)"/>
+  <path id="w7" class="wire" d="M620 456 C800 456 820 464 960 464" marker-end="url(#arrow)"/>
+  <path class="wire" d="M620 470 C660 520 700 530 740 530"/>
+
+  <!-- Flowing overlays -->
+  <path class="flow orange" d="M262 170 H372"/>
+  <path class="flow orange" d="M620 140 H698"/>
+  <path class="flow violet" d="M496 232 V346"/>
+  <path class="flow cyan" d="M620 420 C950 420 920 116 960 116"/>
+  <path class="flow green" d="M620 430 C740 430 760 232 960 232"/>
+  <path class="flow orange" d="M620 444 C780 444 800 348 960 348"/>
+  <path class="flow violet" d="M620 456 C800 456 820 464 960 464"/>
+
+  <!-- Moving packets -->
+  <circle r="5" fill="#ff6a2b"><animateMotion dur="1.8s" repeatCount="indefinite" path="M262 170 H372"/></circle>
+  <circle r="5" fill="#ff6a2b"><animateMotion dur="1.4s" repeatCount="indefinite" path="M620 140 H698"/></circle>
+  <circle r="5" fill="#a78bfa"><animateMotion dur="1.6s" repeatCount="indefinite" path="M496 232 V346"/></circle>
+  <circle r="4" fill="#3ec5e6"><animateMotion dur="3s" repeatCount="indefinite" path="M620 420 C950 420 920 116 960 116"/></circle>
+  <circle r="4" fill="#4ade9e"><animateMotion dur="2.6s" begin=".4s" repeatCount="indefinite" path="M620 430 C740 430 760 232 960 232"/></circle>
+  <circle r="4" fill="#ff6a2b"><animateMotion dur="2.4s" begin=".8s" repeatCount="indefinite" path="M620 444 C780 444 800 348 960 348"/></circle>
+  <circle r="4" fill="#a78bfa"><animateMotion dur="2.2s" begin="1.2s" repeatCount="indefinite" path="M620 456 C800 456 820 464 960 464"/></circle>
+
+  <!-- Wire labels -->
+  <text x="270" y="156" class="m">HTTPS</text>
+  <text x="270" y="194" class="m">SSE · WS</text>
+  <text x="626" y="128" class="m">HTTPS</text>
+  <text x="508" y="280" class="m">Unix socket</text>
+  <text x="508" y="298" class="m">fixed operations</text>
+
+  <!-- Browser -->
+  <g class="rise">
+    <rect x="40" y="104" width="222" height="132" rx="14" class="box"/>
+    <rect x="40" y="104" width="222" height="30" rx="14" fill="#16161a"/>
+    <rect x="40" y="120" width="222" height="14" fill="#16161a"/>
+    <circle cx="58" cy="119" r="4" fill="#ff8b8b"/><circle cx="72" cy="119" r="4" fill="#ffb35c"/><circle cx="86" cy="119" r="4" fill="#4ade9e"/>
+    <text x="60" y="168" class="h">Browser</text>
+    <text x="60" y="192" class="s">React · TypeScript</text>
+    <text x="60" y="212" class="s">Desktop and phone layouts</text>
+  </g>
+  <g class="rise r1">
+    <rect x="40" y="268" width="222" height="94" rx="14" class="box"/>
+    <text x="60" y="298" class="h">Session</text>
+    <text x="60" y="320" class="s">__Host- cookie, HttpOnly</text>
+    <text x="60" y="340" class="s">anti-CSRF token on writes</text>
+  </g>
+
+  <!-- proxhaven-web -->
+  <g class="rise r1">
+    <rect x="372" y="88" width="248" height="144" rx="14" class="box"/>
+    <rect x="390" y="106" width="36" height="36" rx="10" fill="#1d0f09" stroke="#5a2410"/>
+    <path d="M400 132v-6a8 8 0 0 1 16 0v6" fill="none" stroke="#ff8a57" stroke-width="3" stroke-linecap="round"/>
+    <text x="438" y="130" class="h">proxhaven-web</text>
+    <text x="390" y="166" class="s">Unprivileged user, no capabilities</text>
+    <text x="390" y="186" class="s">Calls Proxmox with the user's ticket</text>
+    <text x="390" y="206" class="s">Live data, consoles, audit log</text>
+  </g>
+
+  <!-- Proxmox API -->
+  <g class="rise r2">
+    <rect x="698" y="88" width="200" height="104" rx="14" class="box"/>
+    <text x="718" y="122" class="h">Proxmox VE API</text>
+    <text x="718" y="146" class="s">:8006 · source of truth</text>
+    <text x="718" y="166" class="s">permissions, tasks, RRD</text>
+  </g>
+
+  <!-- helper -->
+  <g class="rise r3">
+    <rect x="372" y="346" width="248" height="146" rx="14" class="hot"/>
+    <rect x="390" y="364" width="36" height="36" rx="10" fill="#ff6a2b"/>
+    <path d="M408 372l9 4v7c0 6-4 10-9 12-5-2-9-6-9-12v-7z" fill="none" stroke="#160700" stroke-width="2.2" stroke-linejoin="round"/>
+    <text x="438" y="388" class="h">proxhaven-helper</text>
+    <text x="390" y="424" class="s">root, CAP_NET_ADMIN only</text>
+    <text x="390" y="444" class="s">Sys.Modify checked per request</text>
+    <text x="390" y="464" class="s">AES-256-GCM secret store</text>
+    <circle class="pulse" cx="600" cy="366" r="5" fill="#ff6a2b"/>
+  </g>
+  <g class="rise r3">
+    <rect x="740" y="504" width="160" height="50" rx="12" class="box"/>
+    <text x="756" y="534" class="s">Audit · backups</text>
+  </g>
+
+  <!-- Managed resources -->
+  <g class="rise r4">
+    <rect x="960" y="76" width="280" height="80" rx="14" class="box"/>
+    <text x="980" y="108" class="h">Host firewall</text>
+    <text x="980" y="132" class="m">PXH-PRE · PXH-POST · PXH-FWD</text>
+  </g>
+  <g class="rise r4">
+    <rect x="960" y="192" width="280" height="80" rx="14" class="box"/>
+    <text x="980" y="224" class="h">VPS over SSH</text>
+    <text x="980" y="248" class="m">pinned host key · WireGuard</text>
+  </g>
+  <g class="rise r5">
+    <rect x="960" y="308" width="280" height="80" rx="14" class="box"/>
+    <text x="980" y="340" class="h">Cloudflare API</text>
+    <text x="980" y="364" class="m">tunnels · routes · DNS</text>
+  </g>
+  <g class="rise r5">
+    <rect x="960" y="424" width="280" height="80" rx="14" class="box"/>
+    <text x="980" y="456" class="h">Containers</text>
+    <text x="980" y="480" class="m">isolated systemd task · pct exec</text>
+  </g>
+</svg>
