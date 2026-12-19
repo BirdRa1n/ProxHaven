@@ -116,9 +116,9 @@ async fn refusals_keep_code_and_detail() {
         (NetErrorCode::NotFound, StatusCode::NOT_FOUND),
         (NetErrorCode::InvalidTarget, StatusCode::UNPROCESSABLE_ENTITY),
         (NetErrorCode::GuestUnsupported, StatusCode::UNPROCESSABLE_ENTITY),
-        (NetErrorCode::Unreachable, StatusCode::BAD_GATEWAY),
-        (NetErrorCode::Denied, StatusCode::BAD_GATEWAY),
-        (NetErrorCode::CloudflareDenied, StatusCode::BAD_GATEWAY),
+        (NetErrorCode::Unreachable, StatusCode::SERVICE_UNAVAILABLE),
+        (NetErrorCode::Denied, StatusCode::SERVICE_UNAVAILABLE),
+        (NetErrorCode::CloudflareDenied, StatusCode::SERVICE_UNAVAILABLE),
     ] {
         let refused = Response::NetworkRefused { code, detail: Some("nginx".into()) };
         let (_fx, mut browser, _) = admin(refused).await;

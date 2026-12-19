@@ -84,7 +84,7 @@ test('login recovers when Proxmox comes back', async () => {
   let online = false;
   mockApi({
     'GET /api/auth/me': () => expired,
-    'GET /api/auth/realms': () => (online ? { body: REALMS } : { status: 502, body: { code: 'pve.unreachable' } }),
+    'GET /api/auth/realms': () => (online ? { body: REALMS } : { status: 503, body: { code: 'pve.unreachable' } }),
   });
   render(<App />);
   expect((await screen.findByRole('alert')).textContent).toContain('O Proxmox não está respondendo.');

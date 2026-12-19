@@ -156,6 +156,14 @@ async fn each_area_checks_who_is_asking() {
 }
 
 #[tokio::test]
+async fn only_the_allowed_user_reaches_the_socket() {
+    let fx = fx().await;
+    let socket = fs::metadata(&fx.config.socket).unwrap();
+    // O dono basta: o serviço não precisa do grupo da web, que o `pct` recusaria.
+    assert_eq!((socket.uid(), socket.permissions().mode() & 0o777), (fx.config.allowed_uid, 0o600));
+}
+
+#[tokio::test]
 async fn claiming_to_be_root_is_not_enough() {
     let fx = fx().await;
     let mut auth = fx.auth("admin", "pve").await;

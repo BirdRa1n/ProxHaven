@@ -33,7 +33,7 @@ fn refusal(code: ToolCode, detail: Option<String>) -> ApiError {
         T::File(FileCode::TooLarge) => StatusCode::PAYLOAD_TOO_LARGE,
         T::File(FileCode::NoSpace) => StatusCode::INSUFFICIENT_STORAGE,
         T::BadRequest | T::NetInvalid | T::File(FileCode::InvalidPath) => StatusCode::UNPROCESSABLE_ENTITY,
-        T::DockerFailed | T::NetFailed => StatusCode::BAD_GATEWAY,
+        T::DockerFailed | T::NetFailed => StatusCode::SERVICE_UNAVAILABLE,
         T::Internal | T::File(FileCode::Failed) => StatusCode::INTERNAL_SERVER_ERROR,
         _ => StatusCode::CONFLICT,
     };

@@ -8,15 +8,16 @@ Wants=network-online.target
 ExecStart=/usr/libexec/proxhaven-tools
 Environment=PROXHAVEN_USER=proxhaven
 User=root
-Group=proxhaven
+# O pct só conversa com o Proxmox a partir do grupo root ou www-data.
+Group=root
 # Vale para as pastas criadas pelo gerenciador de arquivos. Socket, cópias e lixeira têm permissão própria.
 UMask=0022
 Restart=on-failure
 RestartSec=5
 
-# Só o grupo proxhaven alcança o socket.
+# O socket pertence ao usuário proxhaven e só ele o abre. A pasta apenas deixa passar.
 RuntimeDirectory=proxhaven-tools
-RuntimeDirectoryMode=0750
+RuntimeDirectoryMode=0711
 # Cópias da rede enquanto uma mudança espera confirmação. Só o root lê.
 StateDirectory=proxhaven-tools
 StateDirectoryMode=0700

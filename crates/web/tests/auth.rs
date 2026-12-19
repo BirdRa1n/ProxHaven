@@ -295,7 +295,7 @@ async fn renewal_survives_a_proxmox_restart() {
     fx.state.clock().advance(20 * MINUTE);
     fx.mock.state().offline = true;
     let down = browser.get("/api/auth/me").await;
-    assert_eq!((down.status, down.code()), (StatusCode::BAD_GATEWAY, "pve.unreachable"));
+    assert_eq!((down.status, down.code()), (StatusCode::SERVICE_UNAVAILABLE, "pve.unreachable"));
     fx.mock.state().offline = false;
     assert_eq!(browser.get("/api/auth/me").await.status, StatusCode::OK);
 }
@@ -305,7 +305,7 @@ async fn new_proxmox_certificate_is_picked_up() {
     let fx = start().await;
     common::write_certificate(&fx.dir, pve_mock::self_signed().cert.der());
     let reply = fx.browser().login("admin", PASSWORD).await;
-    assert_eq!((reply.status, reply.code()), (StatusCode::BAD_GATEWAY, "pve.certificate"));
+    assert_eq!((reply.status, reply.code()), (StatusCode::SERVICE_UNAVAILABLE, "pve.certificate"));
     common::write_certificate(&fx.dir, &fx.mock.leaf_der());
     assert_eq!(fx.browser().login("admin", PASSWORD).await.status, StatusCode::OK);
 }

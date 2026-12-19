@@ -108,7 +108,7 @@ test('a tunnel found outside can be associated with a machine', async () => {
 });
 
 test('a token without access to tunnels says which permission is missing', async () => {
-  await open(network(), () => ({ status: 502, body: { code: 'network.cloudflare_denied', detail: 'tunnels' } }));
+  await open(network(), () => ({ status: 503, body: { code: 'network.cloudflare_denied', detail: 'tunnels' } }));
   await click('Adicionar conta');
   await userEvent.type(screen.getByLabelText('Nome da conta'), 'casa');
   await userEvent.type(screen.getByLabelText('ID da conta'), 'abc');

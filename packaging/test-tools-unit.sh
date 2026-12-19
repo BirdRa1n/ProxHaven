@@ -9,7 +9,7 @@ has() { grep -qxF -- "$2" "$dir/$1" || fail "$1: falta $2"; }
 lacks() { if grep -qE -- "$2" "$dir/$1"; then fail "$1: não deveria ter $2"; fi; }
 
 unit=proxhaven-tools.service
-for line in User=root Group=proxhaven UMask=0022 RuntimeDirectory=proxhaven-tools RuntimeDirectoryMode=0750 \
+for line in User=root Group=root UMask=0022 RuntimeDirectory=proxhaven-tools RuntimeDirectoryMode=0711 \
   StateDirectory=proxhaven-tools StateDirectoryMode=0700; do
   has "$unit" "$line"
 done

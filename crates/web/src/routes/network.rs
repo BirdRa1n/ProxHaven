@@ -64,7 +64,7 @@ fn refusal(code: NetErrorCode) -> ApiError {
         E::NotFound => StatusCode::NOT_FOUND,
         E::InvalidTarget | E::AddressUnknown | E::GuestUnsupported => StatusCode::UNPROCESSABLE_ENTITY,
         E::Unreachable | E::Denied | E::CloudflareDenied | E::CloudflareUnreachable | E::CloudflareFailed => {
-            StatusCode::BAD_GATEWAY
+            StatusCode::SERVICE_UNAVAILABLE
         }
         E::Failed => StatusCode::INTERNAL_SERVER_ERROR,
         _ => StatusCode::CONFLICT,

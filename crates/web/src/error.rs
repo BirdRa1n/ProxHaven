@@ -25,7 +25,7 @@ impl ApiError {
     pub const LOCKED: Self = Self::new(StatusCode::FORBIDDEN, "auth.locked");
     pub const TFA_REQUIRED: Self = Self::new(StatusCode::FORBIDDEN, "auth.tfa_required");
     pub const ROOT_ONLY: Self = Self::new(StatusCode::FORBIDDEN, "tools.root_only");
-    pub const TOOLS_OFFLINE: Self = Self::new(StatusCode::BAD_GATEWAY, "tools.offline");
+    pub const TOOLS_OFFLINE: Self = Self::new(StatusCode::SERVICE_UNAVAILABLE, "tools.offline");
     pub const INVALID_CSRF: Self = Self::new(StatusCode::FORBIDDEN, "csrf.invalid");
     pub const NOT_FOUND: Self = Self::new(StatusCode::NOT_FOUND, "not_found");
     pub const INVALID_REQUEST: Self = Self::new(StatusCode::UNPROCESSABLE_ENTITY, "request.invalid");
@@ -35,16 +35,18 @@ impl ApiError {
     pub const INTERNAL: Self = Self::new(StatusCode::INTERNAL_SERVER_ERROR, "internal");
 }
 
+// Falha de quem está atrás do painel é 503, nunca 502 ou 504: o Cloudflare troca o corpo dessas duas por uma
+// página dele, e a interface perde o código do erro.
 impl From<PveError> for ApiError {
     fn from(error: PveError) -> Self {
         match error {
             PveError::Unauthorized => Self::EXPIRED,
             PveError::Forbidden => Self::new(StatusCode::FORBIDDEN, "pve.forbidden"),
             PveError::NotFound => Self::new(StatusCode::NOT_FOUND, "guest.not_found"),
-            PveError::Unreachable => Self::new(StatusCode::BAD_GATEWAY, "pve.unreachable"),
-            PveError::CertificateMismatch => Self::new(StatusCode::BAD_GATEWAY, "pve.certificate"),
+            PveError::Unreachable => Self::new(StatusCode::SERVICE_UNAVAILABLE, "pve.unreachable"),
+            PveError::CertificateMismatch => Self::new(StatusCode::SERVICE_UNAVAILABLE, "pve.certificate"),
             PveError::Api { message, .. } => {
-                Self { detail: Some(message), ..Self::new(StatusCode::BAD_GATEWAY, "pve.error") }
+                Self { detail: Some(message), ..Self::new(StatusCode::SERVICE_UNAVAILABLE, "pve.error") }
             }
         }
     }

@@ -127,7 +127,7 @@ async fn says_when_the_service_is_not_running() {
     std::fs::remove_file(fx.dir.path().join("tools.sock")).unwrap();
     let mut browser = fx.login("admin").await;
     let reply = browser.get("/api/usage/201").await;
-    assert_eq!((reply.status, reply.code()), (StatusCode::BAD_GATEWAY, "tools.offline"));
+    assert_eq!((reply.status, reply.code()), (StatusCode::SERVICE_UNAVAILABLE, "tools.offline"));
 }
 
 #[test]

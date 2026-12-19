@@ -106,7 +106,7 @@ The path of the file itself can be changed with the `PROXHAVEN_CONFIG` environme
 | `/var/lib/proxhaven/` | `proxhaven` | `0700` | `proxhaven.db` (preferences and audit log), generated TLS certificate, upgrade backups in `backups/<version>/`. |
 | `/var/lib/proxhaven-helper/` | `root` | `0700` | `network/` database, `network.key` master key, `backups/` from the switch. |
 | `/var/lib/proxhaven-tools/` | `root` | `0700` | Copy of the server's network files while a change waits for confirmation. |
-| `/run/proxhaven-tools/` | `root:proxhaven` | `0750` | `tools.sock`. |
+| `/run/proxhaven-tools/` | `root` | `0711` | `tools.sock`, which only the `proxhaven` user can open. |
 | `.proxhaven-trash/` at the root of each disk | `root` | `0700` | Deleted files and the last 10 versions of each edited file, until you empty the trash. Containers have their own. |
 | `/run/proxhaven/` | `root:proxhaven` | `0750` | `helper.sock`. |
 | `/run/proxhaven-helper/` | `root` | `0700` | Runtime state that must survive a helper restart. |

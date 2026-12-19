@@ -150,7 +150,7 @@ test('removing a port names the port and the machine', async () => {
 });
 
 test('a refused removal is explained in the dialog', async () => {
-  await ports(network(), () => ({ status: 502, body: { code: 'network.unreachable' } }));
+  await ports(network(), () => ({ status: 503, body: { code: 'network.unreachable' } }));
   await click('Remover a porta 8080');
   await userEvent.click(anyDialog().getByRole('button', { name: 'Remover' }));
   expect((await anyDialog().findByRole('alert')).textContent).toContain('Nada foi alterado');
@@ -186,7 +186,7 @@ test.each([
   ['network.cloudflare_denied', 'dns_left', /registro DNS continua/],
   ['network.cloudflare_unreachable', 'dns_left', /registro DNS continua/],
 ])('%s with %s says what to do', async (code, why, text) => {
-  await ports(network(), () => ({ status: 502, body: { code, detail: why } }));
+  await ports(network(), () => ({ status: 503, body: { code, detail: why } }));
   await click('Remover a porta 8080');
   await userEvent.click(anyDialog().getByRole('button', { name: 'Remover' }));
   expect((await anyDialog().findByRole('alert')).textContent).toMatch(text);
@@ -211,7 +211,7 @@ test.each([
 
 test('the key typed for a new VPS stays after a failure', async () => {
   const calls = await openApp('/network/vps', {
-    routes: networkRoutes(network({ vps: [] }), () => ({ status: 502, body: { code: 'network.unreachable' } })),
+    routes: networkRoutes(network({ vps: [] }), () => ({ status: 503, body: { code: 'network.unreachable' } })),
   });
   await click('Adicionar VPS');
   await userEvent.type(screen.getByLabelText('Nome'), 'nova');

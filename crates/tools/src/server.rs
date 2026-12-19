@@ -1,4 +1,4 @@
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{PermissionsExt, chown};
 use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
@@ -31,7 +31,8 @@ pub fn bind(config: &Config) -> io::Result<UnixListener> {
         _ => {}
     }
     let listener = UnixListener::bind(&config.socket)?;
-    fs::set_permissions(&config.socket, fs::Permissions::from_mode(0o660))?;
+    fs::set_permissions(&config.socket, fs::Permissions::from_mode(0o600))?;
+    chown(&config.socket, Some(config.allowed_uid), None)?;
     Ok(listener)
 }
 
@@ -70,7 +71,12 @@ async fn connection(mut stream: UnixStream, config: &Config, pulls: &docker::Pul
     let body = timeout(READ_TIMEOUT, read_frame(&mut stream, MAX_REQUEST)).await??;
     let (reply, content) = match handle(&body, &mut stream, config, pulls).await {
         Ok(done) => done,
-        Err(Refusal { code, detail }) => (ToolReply::Refused { code, detail }, None),
+        Err(Refusal { code, detail }) => {
+            if matches!(code, ToolCode::DockerFailed | ToolCode::NetFailed) {
+                tracing::warn!(?code, detail, "o sistema recusou a operação");
+            }
+            (ToolReply::Refused { code, detail }, None)
+        }
     };
     timeout(IDLE, write_frame(&mut stream, &reply)).await??;
     if let Some(mut content) = content {

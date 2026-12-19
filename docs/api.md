@@ -51,7 +51,7 @@ Path parameters:
 
 ## Errors
 
-Every error has the same shape. `code` is stable and translated by the interface; `detail`, when present, carries Proxmox's original message.
+Failures behind the panel are `503`, never `502` or `504`, because Cloudflare replaces the body of those two with its own page. Every error has the same shape. `code` is stable and translated by the interface; `detail`, when present, carries Proxmox's original message.
 
 ```json
 { "code": "pve.forbidden", "detail": "Permission check failed (/vms/101, VM.PowerMgmt)" }
@@ -66,7 +66,7 @@ Every error has the same shape. `code` is stable and translated by the interface
 | `403` | `auth.locked` | The session is locked. Call `POST /api/auth/unlock` and repeat. |
 | `403` | `auth.tfa_required` | The account has no second factor, so it cannot unlock. |
 | `403` | `tools.root_only` | Only `root@pam` may do this. |
-| `502` | `tools.offline` | `proxhaven-tools` did not answer. |
+| `503` | `tools.offline` | `proxhaven-tools` did not answer. |
 | `403` | `csrf.invalid` | Missing or wrong `X-CSRF-Token`, or a console request from another origin. |
 | `403` | `pve.forbidden` | Proxmox refused: the account lacks the permission. |
 | `404` | `not_found` | Unknown route. |
@@ -75,9 +75,9 @@ Every error has the same shape. `code` is stable and translated by the interface
 | `409` | `migration.unsupported` | WG Manager's database has a schema ProxHaven does not know. |
 | `409` | `task.busy` | A power action for this machine is still running. |
 | `422` | `request.invalid` | The body or a parameter is malformed. |
-| `502` | `pve.unreachable` | Proxmox did not answer. |
-| `502` | `pve.certificate` | Proxmox served a certificate other than the one it uses on disk. |
-| `502` | `pve.error` | Any other Proxmox error; see `detail`. |
+| `503` | `pve.unreachable` | Proxmox did not answer. |
+| `503` | `pve.certificate` | Proxmox served a certificate other than the one it uses on disk. |
+| `503` | `pve.error` | Any other Proxmox error; see `detail`. |
 | `500` | `internal` | Unexpected failure. The log has the details. |
 
 Network requests have their own codes; see [Network errors](#network-errors). So do the server tools; see [Tool errors](#tool-errors).
@@ -387,13 +387,13 @@ Only `root@pam`, with the session unlocked. Every operation replies with the cur
 | `500` | `files.failed` | Any other failure; see `detail`. |
 | `409` | `docker.missing` | Docker is not installed in the container. |
 | `409` | `docker.busy` | An image is already being downloaded there. |
-| `502` | `docker.failed` | Docker refused; `detail` has its message. |
+| `503` | `docker.failed` | Docker refused; `detail` has its message. |
 | `422` | `hostnet.invalid` | An address or combination is not valid. |
 | `409` | `hostnet.changed` | The configuration changed since `revision`. |
 | `409` | `hostnet.pending` | A change is waiting, here or in the official panel. |
 | `409` | `hostnet.expired` | It had already been undone when you confirmed. |
 | `409` | `hostnet.unsupported` | The interface uses something the panel does not edit. |
-| `502` | `hostnet.failed` | The system did not apply it. |
+| `503` | `hostnet.failed` | The system did not apply it. |
 
 ## Network
 
@@ -485,11 +485,11 @@ A refused network request returns a `network.*` code, with `detail` when there i
 | `422` | `network.invalid_target` | The destination cannot receive ports (the host itself, or the tunnel). |
 | `422` | `network.address_unknown` | The machine's address is unknown: it is off, or it is a VM without the QEMU agent. |
 | `422` | `network.guest_unsupported` | Automatic installation needs a Debian or Ubuntu container. |
-| `502` | `network.unreachable` | The VPS did not answer. Nothing was changed. |
-| `502` | `network.denied` | The VPS refused SSH access. Check the user and key. |
-| `502` | `network.cloudflare_denied` | Cloudflare refused the token, or it lacks a permission. |
-| `502` | `network.cloudflare_unreachable` | The Cloudflare API did not answer. |
-| `502` | `network.cloudflare_failed` | Cloudflare refused the change. |
+| `503` | `network.unreachable` | The VPS did not answer. Nothing was changed. |
+| `503` | `network.denied` | The VPS refused SSH access. Check the user and key. |
+| `503` | `network.cloudflare_denied` | Cloudflare refused the token, or it lacks a permission. |
+| `503` | `network.cloudflare_unreachable` | The Cloudflare API did not answer. |
+| `503` | `network.cloudflare_failed` | Cloudflare refused the change. |
 | `500` | `network.failed` | The change failed on the machine. Check the current state. |
 
 </details>
