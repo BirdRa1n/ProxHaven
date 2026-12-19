@@ -110,12 +110,14 @@ Base técnica: Tokio e Axum no servidor, rustls para TLS, SQLite para os dados d
 
 ## 6. Interface
 
-A referência visual é o protótipo aprovado: proposta B na tela inicial, proposta A na tela da máquina e o mesmo menu lateral nas duas.
+A referência visual é a proposta 8, "Brasa", do quadro de propostas de design. Ela substituiu o protótipo lilás da primeira versão.
 
-- Tema escuro com destaque lilás. O tema claro não faz parte desta entrega.
-- Cada métrica tem cor fixa: processador em lilás, memória em verde-azulado, disco em âmbar e rede em azul.
-- Cor nunca é o único sinal: estados e avisos sempre têm texto ou ícone.
-- Funciona em celular. Navegação completa por teclado.
+- Tema escuro quase preto com um único destaque laranja (#ff6a2b). O painel fica numa moldura com o menu à esquerda, separado em seções, e uma barra no topo com o estado do canal ao vivo e o idioma. O tema claro não faz parte desta entrega.
+- O painel mostra, de cima para baixo: saudação e servidor; indicadores com a diferença para a média das últimas 24 h; o processador de cada máquina ligada num só gráfico (as 6 mais ativas); o uso do servidor em medidores de tracinhos e os avisos; o terminal de tarefas e o tráfego de rede; e a tabela de máquinas, ordenável por coluna.
+- O terminal de tarefas lista as tarefas recentes do servidor, que o Proxmox filtra pelas permissões da conta, e mostra o registro da escolhida, lido aos poucos enquanto ela roda.
+- Cada métrica tem cor fixa: processador em laranja, memória em ciano, disco em violeta e rede em verde. Medidores e níveis da tabela passam a âmbar a partir de 70% e a vermelho a partir de 85%.
+- Cor nunca é o único sinal: estados e avisos sempre têm texto ou ícone, e o número aparece ao lado de todo medidor.
+- Funciona em celular, com alvos de toque de pelo menos 44 px. Navegação completa por teclado. As animações somem quando o sistema pede menos movimento.
 - Desligar, reiniciar e forçar parada pedem confirmação e citam o nome da máquina.
 
 **Avisos da entrega 1:** disco de máquina ou storage acima de 80%, máquina configurada para ligar com o servidor mas desligada, e divergências da simulação da migração.
