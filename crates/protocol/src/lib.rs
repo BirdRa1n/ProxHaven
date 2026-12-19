@@ -4,6 +4,7 @@
 //! uma resposta, em quadros de tamanho (`u32`, big-endian) seguido de JSON.
 
 pub mod network;
+pub mod tools;
 
 use std::path::PathBuf;
 use std::time::Duration;

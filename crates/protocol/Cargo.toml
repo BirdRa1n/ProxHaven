@@ -12,6 +12,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+files.workspace = true
+ipnet.workspace = true
 legacy.workspace = true
 network.workspace = true
 serde.workspace = true

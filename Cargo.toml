@@ -17,7 +17,7 @@ axum-server = { version = "0.9.2", default-features = false, features = ["tls-ru
 base64 = "0.22"
 futures-util = "0.3.34"
 hyper = { version = "1", features = ["http1"] }
-ipnet = "2"
+ipnet = { version = "2", features = ["serde"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 pem = "3"
 percent-encoding = "2.3"
@@ -26,6 +26,7 @@ rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs"
 reqwest = { version = "0.13.5", default-features = false, features = ["form", "json", "query", "rustls-no-provider"] }
 rusqlite = { version = "0.44.0", features = ["backup", "bundled"] }
 rust-embed = { version = "8.14.0", features = ["mime-guess"] }
+rustix = { version = "1.1", features = ["fs", "process", "thread"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "logging", "std", "tls12"] }
 rustls-platform-verifier = "0.7.1"
 serde = { version = "1.0.230", features = ["derive"] }
@@ -45,12 +46,14 @@ zeroize = "1.8"
 
 cf-mock = { path = "crates/cf-mock" }
 cloudflare = { path = "crates/cloudflare" }
+files = { path = "crates/files" }
 helper = { path = "crates/helper" }
 legacy = { path = "crates/legacy" }
 network = { path = "crates/network" }
 protocol = { path = "crates/protocol" }
 pve-client = { path = "crates/pve-client" }
 pve-mock = { path = "crates/pve-mock" }
+tools = { path = "crates/tools" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

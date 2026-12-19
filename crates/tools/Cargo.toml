@@ -1,0 +1,34 @@
+[package]
+name = "tools"
+description = "Serviço root do ProxHaven para arquivos, Docker e rede do servidor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+files.workspace = true
+ipnet.workspace = true
+protocol.workspace = true
+pve-client.workspace = true
+rustix.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+pve-mock.workspace = true
+tempfile.workspace = true
+
+[[bin]]
+name = "proxhaven-tools"
+path = "src/main.rs"
