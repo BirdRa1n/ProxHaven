@@ -2,10 +2,14 @@
 
 All notable changes to ProxHaven are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/). Until `1.0`, a minor version may change the HTTP API.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-19
+
+The first packaged release.
 
 ### Added
 
+- **Light and dark themes** that follow the system setting.
+- **Updates from the dashboard.** When a new version is published, the dashboard shows its release notes and asks whether to install it. `root@pam` installs it with one click; the package is checked against the SHA-256 published on GitHub. Turn the check off with `check_updates = false`.
 - **Server terminal**, for `root@pam`.
 - **File manager** on the server and inside unprivileged containers: upload by dragging, edit, rename, move, permissions, download, and a trash that also keeps previous versions.
 - **Docker in containers**: containers with processor, memory and network use, logs, start, stop and restart; images with size and who uses them, download, update, remove and clean up.
@@ -32,6 +36,7 @@ All notable changes to ProxHaven are listed here. The format follows [Keep a Cha
 
 ### Fixed
 
+- An upgrade that `dpkg` gives up on starts the services of the previous version again.
 - Entrance animations no longer fade text in, which briefly failed the contrast check.
 - The trend chip shows `±0%` instead of a signed zero.
 - Task times stay on one line in the task terminal.

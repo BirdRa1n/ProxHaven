@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/BirdRa1n/ProxHaven/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/BirdRa1n/ProxHaven/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <img alt="Version 0.2.0" src="https://img.shields.io/badge/version-0.2.0-ff6a2b?style=flat-square">
+  <img alt="Version 0.4.0" src="https://img.shields.io/badge/version-0.4.0-ff6a2b?style=flat-square">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3ec5e6?style=flat-square"></a>
   <img alt="Rust 1.95 or newer" src="https://img.shields.io/badge/rust-1.95%2B-ff6a2b?style=flat-square&logo=rust&logoColor=white">
   <img alt="Proxmox VE 9" src="https://img.shields.io/badge/Proxmox%20VE-9-e57000?style=flat-square&logo=proxmox&logoColor=white">
@@ -29,7 +29,7 @@
 It replaces **WG Manager**, its predecessor. A guided switch takes over the existing network rules, rolls back on its own if you lose access, and can be undone for 30 days.
 
 > [!NOTE]
-> ProxHaven is under active development. Deliveries 1 and 2 (version `0.2.0`) have been validated on a real Proxmox VE 9.3 server: see the [validation reports](docs/README.md#reports). The first packaged release is published when a `v*` tag is pushed. It is an independent project, not affiliated with Proxmox Server Solutions GmbH.
+> ProxHaven is under active development. Deliveries 1 and 2 have been validated on a real Proxmox VE 9.3 server: see the [validation reports](docs/README.md#reports). It is an independent project, not affiliated with Proxmox Server Solutions GmbH.
 
 <p align="center">
   <img src="docs/assets/screenshots/dashboard.png" alt="The ProxHaven dashboard: indicators, processor per machine, server usage gauges and alerts" width="100%">
@@ -124,6 +124,19 @@ It replaces **WG Manager**, its predecessor. A guided switch takes over the exis
       <sub>Containers, logs and resource use; images with their size, updates and clean-up.</sub>
     </td>
   </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/assets/icons/dashboard.svg" width="40" alt=""><br>
+      <b>Light and dark</b><br>
+      <sub>The theme follows your system, with contrast checked on every screen in both.</sub>
+    </td>
+    <td valign="top">
+      <img src="docs/assets/icons/package.svg" width="40" alt=""><br>
+      <b>Updates from the dashboard</b><br>
+      <sub>A new version shows its release notes and installs when <code>root@pam</code> accepts, after its SHA-256 is verified.</sub>
+    </td>
+    <td></td>
+  </tr>
 </table>
 
 ## 📋 Contents
@@ -164,6 +177,7 @@ The package also installs `wireguard-tools`, `openssh-client` and `iptables`, an
 | Panel data (sessions are in memory only) | `/var/lib/proxhaven` |
 | Network database, master key and switch backups (root only) | `/var/lib/proxhaven-helper` |
 | Logs | `journalctl -u proxhaven-web -u proxhaven-helper -u proxhaven-tools` |
+| Update | From the dashboard as `root@pam`, or `apt install` the new package |
 | Change the address | `proxhaven-setup` (or `proxhaven-setup --listen 100.64.0.10:8787`) |
 | Remove, keeping data | `apt remove proxhaven` |
 | Remove everything | `apt purge proxhaven` |
@@ -184,6 +198,7 @@ All options in `/etc/proxhaven/config.toml` are optional. Unknown keys are rejec
 | `pve_url` | `https://127.0.0.1:8006` | Proxmox API. Its certificate is always verified; there is no option to skip it. |
 | `helper_socket` | `/run/proxhaven/helper.sock` | Unix socket of the root helper. |
 | `data_dir` | `/var/lib/proxhaven` | Panel database and generated certificate. |
+| `check_updates` | `true` | Look for new versions on GitHub when an administrator opens the dashboard. |
 | `tools_socket` | `/run/proxhaven-tools/tools.sock` | Unix socket of the server tools. |
 | `trusted_proxies`, `client_ip_header` | none | Where a proxy connects from and the header with the visitor's address. Set both when the panel is behind a proxy or tunnel. |
 
@@ -312,8 +327,8 @@ Found a vulnerability? Please follow the [security policy](SECURITY.md). The ful
 |---|---|---|
 | **1. Foundation** | Login with 2FA, dashboard, machine page, 24-hour charts, power actions, consoles, three languages, migration preview | ✅ Done, validated on a real server |
 | **2. Network** | VPS, WireGuard, port forwards, Cloudflare, the switch from WG Manager with rollback | ✅ Done as `0.2.0`, validated on a real server |
-| **Server tools** | Terminal, files, Docker in containers, usage and server interfaces | 🧪 Built, not yet validated on a real server |
-| **Brasa interface** | New visual design, task terminal, processor per machine, sortable tables | ✅ In `main` |
+| **Server tools** | Terminal, files, Docker in containers, usage and server interfaces | ✅ In `0.4.0`. Files and usage checked on a real server; changing a server address not yet |
+| **Brasa interface** | New visual design, task terminal, processor per machine, sortable tables, light theme | ✅ In `0.4.0` |
 | 3. Scripts | Community scripts catalog with pinned versions, review and a live terminal | 🔜 Planned |
 | 4. Create and protect | Create and edit machines, backups, snapshots and storage | 🔜 Planned |
 | 5. Everything else | Cluster, firewall, users, permissions and the rest of the official panel | 🔜 Planned |

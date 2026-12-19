@@ -8,7 +8,19 @@ permissions:
   contents: read
 
 jobs:
+  # Antes do pacote, que demora: a tag precisa ser a versão do código e ter notas no CHANGELOG.md.
+  notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: packaging/release-notes.sh "$GITHUB_REF_NAME" > notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notes
+          path: notes.md
+
   package:
+    needs: notes
     uses: ./.github/workflows/package.yml
 
   publish:
@@ -21,6 +33,11 @@ jobs:
         with:
           name: proxhaven
           path: dist
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "ProxHaven $GITHUB_REF_NAME" --generate-notes
+      - uses: actions/download-artifact@v4
+        with:
+          name: notes
+      # O painel instalado procura este nome de arquivo: proxhaven_<versão>-1_amd64.deb.
+      - run: test -f "dist/proxhaven_${GITHUB_REF_NAME#v}-1_amd64.deb"
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "ProxHaven $GITHUB_REF_NAME" --notes-file notes.md --verify-tag
         env:
           GH_TOKEN: ${{ github.token }}

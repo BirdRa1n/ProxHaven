@@ -128,9 +128,12 @@ The interface must be built **before** the Rust binaries: `proxhaven-web` embeds
 
 ## Releasing
 
-1. Update the version in the workspace `Cargo.toml` and add the release to [`CHANGELOG.md`](../CHANGELOG.md).
-2. Commit, then tag: `git tag v0.3.0 && git push origin v0.3.0`.
-3. [`release.yml`](../.github/workflows/release.yml) builds the package and publishes a GitHub release with the `.deb`, `SHA256SUMS` and generated notes.
+1. Update the version in the workspace `Cargo.toml` and add a `## [X.Y.Z] - date` section to [`CHANGELOG.md`](../CHANGELOG.md), **in English**. That section becomes the release notes, on GitHub and in the window every installed panel shows.
+2. Check it: `packaging/release-notes.sh vX.Y.Z`.
+3. Commit, push to `main` and wait for CI. Then tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+4. [`release.yml`](../.github/workflows/release.yml) refuses a tag that differs from the version in `Cargo.toml` or has no notes, builds the package and publishes the release with the `.deb` and `SHA256SUMS`.
+
+Installed panels offer the release within an hour. They skip drafts, pre-releases and tags that are not plain `vX.Y.Z`.
 
 ## Conventions
 

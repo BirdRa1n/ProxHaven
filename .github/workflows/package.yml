@@ -18,6 +18,7 @@ jobs:
       - run: packaging/test-setup.sh
       - run: packaging/test-guest-tasks.sh
       - run: packaging/test-tools-unit.sh
+      - run: packaging/test-release-notes.sh
       - run: npm ci --prefix frontend
       - run: npm run build --prefix frontend
       - run: cargo build --locked --release --bin proxhaven-web --bin proxhaven-helper --bin proxhaven-tools
