@@ -17,7 +17,15 @@ export default defineConfig({
     channel: process.env.E2E_CHANNEL,
     screenshot: 'only-on-failure',
   },
-  projects: (['pt-BR', 'en-US', 'es-MX'] as const).flatMap((locale) =>
-    Object.entries(sizes).map(([name, viewport]) => ({ name: `${locale} ${name}`, use: { locale, viewport } })),
-  ),
+  projects: [
+    ...(['pt-BR', 'en-US', 'es-MX'] as const).flatMap((locale) =>
+      Object.entries(sizes).map(([name, viewport]) => ({ name: `${locale} ${name}`, use: { locale, viewport, colorScheme: 'dark' as const } })),
+    ),
+    // O tema claro só muda as cores: basta conferir as telas em um idioma.
+    ...Object.entries(sizes).map(([name, viewport]) => ({
+      name: `pt-BR claro ${name}`,
+      testMatch: 'a11y.spec.ts',
+      use: { locale: 'pt-BR', viewport, colorScheme: 'light' as const },
+    })),
+  ],
 });

@@ -225,7 +225,7 @@ function StoragesCard({ page, node }: { page: GuestPage; node: string }) {
                 </span>
                 <span className="muted">{t('metric.used_of', { used: fmt.bytes(s.used), total: fmt.bytes(s.total) })}</span>
               </div>
-              <Meter value={s.used / s.total} color={own ? COLORS.disk : '#5b5b6c'} />
+              <Meter value={s.used / s.total} color={own ? COLORS.disk : 'var(--idle)'} />
             </li>
           );
         })}

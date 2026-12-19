@@ -117,7 +117,7 @@ function Level({ value }: { value: number | null }) {
   return (
     <svg className="level" viewBox="0 0 12 12" aria-hidden="true">
       {[0, 1, 2].map((i) => (
-        <rect key={i} x={i * 4.5} y={8 - i * 3} width={3} height={4 + i * 3} rx={0.6} fill={i < lit ? color : '#2a2a31'} />
+        <rect key={i} x={i * 4.5} y={8 - i * 3} width={3} height={4 + i * 3} rx={0.6} fill={i < lit ? color : 'var(--tick)'} />
       ))}
     </svg>
   );
