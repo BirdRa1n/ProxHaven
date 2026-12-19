@@ -138,8 +138,10 @@ function Kpi({ icon, label, value, unit, foot, chip }: { icon: keyof typeof KPI_
 function trend(now: number, mean: number | null, format: (v: number) => string, margin: number) {
   if (mean == null) return undefined;
   const delta = now - mean;
-  const sign = delta > 0 ? '+' : delta < 0 ? '−' : '';
-  return { delta, text: `${sign}${format(Math.abs(delta))}`, trend: (delta > margin ? 'up' : delta < -margin ? 'down' : 'flat') as 'up' | 'down' | 'flat' };
+  const trend = delta > margin ? 'up' : delta < -margin ? 'down' : 'flat';
+  // Abaixo da margem, a diferença arredonda para zero e não ganha sinal: "−0%" não diz nada.
+  const sign = { up: '+', down: '−', flat: '±' }[trend];
+  return { delta, text: `${sign}${format(Math.abs(delta))}`, trend } as const;
 }
 
 function Kpis({ node, guests, samples }: { node: Node; guests: GuestRow[]; samples: Sample[] | null }) {

@@ -239,7 +239,7 @@ legend { padding: 0 0 4px; font-weight: 500; overflow-wrap: anywhere; }
 .terminal > .card-head { margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--line-soft); background: var(--card-foot); }
 .terminal-body { display: flex; flex-wrap: wrap; }
 .task-list { flex: 1 1 300px; min-width: 0; padding: 8px 10px 12px; border-right: 1px solid var(--line-soft); font-family: var(--mono); font-size: 12px; display: grid; gap: 2px; align-content: start; max-height: 300px; overflow-y: auto; }
-.task-list button { width: 100%; display: grid; grid-template-columns: 44px 64px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; min-height: 32px; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text); text-align: left; font: inherit; }
+.task-list button { width: 100%; display: grid; grid-template-columns: max-content 64px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; min-height: 32px; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text); text-align: left; font: inherit; }
 .task-list button:hover { background: #141418; }
 .task-list button[aria-pressed='true'] { background: #17110d; }
 .task-list .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -285,12 +285,13 @@ dialog > .list, dialog > .notice, dialog > .check { margin-bottom: 20px; }
 .console { flex: 1; min-height: 420px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: #000; overflow: hidden; display: flex; }
 .console > div { flex: 1; min-width: 0; }
 
-@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+/* Só movimento, sem opacidade: o texto tem contraste total desde o primeiro quadro. */
+@keyframes rise { from { transform: translateY(10px); } }
 @keyframes reveal { from { clip-path: inset(0 100% 0 0); } }
 @keyframes sweep { from { stroke-dasharray: 0 214; } }
 @keyframes draw { from { stroke-dashoffset: 3000; } }
-@keyframes pop { from { opacity: 0; transform: scale(0.97); } }
-@keyframes line-in { from { opacity: 0; transform: translateX(-4px); } }
+@keyframes pop { from { transform: scale(0.97); } }
+@keyframes line-in { from { transform: translateX(-4px); } }
 @keyframes blink { 50% { opacity: 0; } }
 @keyframes ping { 0% { box-shadow: 0 0 0 0 rgb(74 222 158 / 55%); } 100% { box-shadow: 0 0 0 7px rgb(74 222 158 / 0%); } }
 
