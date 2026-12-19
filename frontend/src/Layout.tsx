@@ -115,7 +115,7 @@ export function Layout() {
             </Item>
           )}
           {me.capabilities.admin && (
-            <Item to="/server" icon="server">
+            <Item to="/server" icon="cpu">
               {t('nav.server')}
             </Item>
           )}

@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Inicia o Proxmox simulado, o auxiliar e o painel com dados temporários e roda os cenários.
+# Inicia o Proxmox simulado, os dois serviços root e o painel com dados temporários e roda os cenários.
 # Usa o Chromium do Playwright; com E2E_CHANNEL=chrome, usa o Chrome instalado.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-work=$(mktemp -d)
+# No macOS, a pasta temporária fica atrás de um atalho.
+work=$(cd "$(mktemp -d)" && pwd -P)
 pids=()
 cleanup() {
   status=$?
   for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
   if [ "$status" -ne 0 ]; then tail -n 20 "$work"/*.log || true; fi
+  chmod -R u+w "$work"
   rm -rf "$work"
 }
 trap cleanup EXIT
@@ -43,11 +45,21 @@ PROXHAVEN_USER=$(id -u) PROXHAVEN_SOCKET="$work/helper.sock" PROXHAVEN_PVE_URL="
 pids+=($!)
 wait_for test -S "$work/helper.sock"
 
+# Só os arquivos funcionam de verdade aqui; Docker e rede do servidor são respondidos pelo navegador.
+# A pasta de fora não aceita escrita para a lixeira ficar dentro dela, e não no disco desta máquina.
+mkdir -p "$work/files/area"
+chmod 555 "$work/files"
+PROXHAVEN_USER=$(id -u) PROXHAVEN_SOCKET="$work/tools.sock" PROXHAVEN_PVE_URL="https://127.0.0.1:$pve" \
+  PROXHAVEN_PVE_CERT="$work/pve.pem" "$bin/proxhaven-tools" >"$work/tools.log" 2>&1 &
+pids+=($!)
+wait_for test -S "$work/tools.sock"
+
 web=$(free_port)
 cat >"$work/config.toml" <<CONFIG
 listen = "127.0.0.1:$web"
 pve_url = "https://127.0.0.1:$pve"
 helper_socket = "$work/helper.sock"
+tools_socket = "$work/tools.sock"
 data_dir = "$work/data"
 CONFIG
 mkdir "$work/data"
@@ -55,6 +67,7 @@ PROXHAVEN_CONFIG="$work/config.toml" "$bin/proxhaven-web" >"$work/web.log" 2>&1 
 pids+=($!)
 wait_for curl -ksf "https://127.0.0.1:$web/"
 
+export PROXHAVEN_E2E_AREA="$work/files/area"
 export PROXHAVEN_URL="https://127.0.0.1:$web"
 cd e2e
 npx playwright test "$@"

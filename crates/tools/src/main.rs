@@ -34,7 +34,11 @@ async fn run(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     let config = |uid| -> Result<Config, Box<dyn std::error::Error>> {
         let socket = var("PROXHAVEN_SOCKET", "/run/proxhaven-tools/tools.sock").into();
         let url = var("PROXHAVEN_PVE_URL", "https://127.0.0.1:8006").parse()?;
-        Ok(Config::installed(socket, uid, url, env::current_exe()?))
+        let mut config = Config::installed(socket, uid, url, env::current_exe()?);
+        if let Ok(certificate) = env::var("PROXHAVEN_PVE_CERT") {
+            config.certificates = vec![certificate.into()];
+        }
+        Ok(config)
     };
     let failed = |refusal: tools::Refusal| format!("{refusal:?}");
     match args {

@@ -299,3 +299,22 @@ fn a_trash_planted_by_someone_else_is_not_used() {
     assert_eq!(fx.run(FileOp::Trash { path: fx.p("work/a") }), Err(FileCode::Denied));
     assert!(fx.root.join("work/a").exists());
 }
+
+/// Disco de fora montado num container: a raiz pertence a outro, mas a pasta é de quem usa.
+#[test]
+fn trash_stays_where_it_can_be_written() {
+    if rustix::process::geteuid().is_root() {
+        return;
+    }
+    let fx = fx();
+    fs::create_dir_all(fx.root.join("work/outside/mine")).unwrap();
+    fs::write(fx.root.join("work/outside/mine/a"), "oi").unwrap();
+    let outside = fx.root.join("work/outside");
+    fs::set_permissions(&outside, fs::Permissions::from_mode(0o555)).unwrap();
+    let gone = fx.run(FileOp::Trash { path: fx.p("work/outside/mine/a") });
+    let listed = fx.run(FileOp::TrashList { path: fx.p("work/outside/mine") });
+    fs::set_permissions(&outside, fs::Permissions::from_mode(0o755)).unwrap();
+    assert_eq!(gone, Ok(FileReply::Done));
+    assert!(matches!(listed, Ok(FileReply::Trash { entries }) if entries.len() == 1));
+    assert!(fx.trash().is_empty(), "fica abaixo da pasta que não é de quem usa");
+}

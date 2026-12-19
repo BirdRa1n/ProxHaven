@@ -6,6 +6,7 @@ use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use rustix::fs::{Access, AtFlags, CWD, accessat};
 use serde::{Deserialize, Serialize};
 
 use crate::ops::{Rules, kind_of, rename_new, small};
@@ -24,12 +25,14 @@ struct Note {
 
 pub struct Trash<'a>(pub &'a Rules);
 
-/// Raiz do disco onde está a pasta.
+/// Raiz do disco onde está a pasta. Num disco emprestado a um container, a raiz pode ser de outro dono:
+/// vale então a pasta mais alta em que ainda dá para escrever.
 fn disk_root(dir: &Path, ceiling: Option<&Path>) -> io::Result<PathBuf> {
     let device = fs::metadata(dir)?.dev();
     let mut root = dir;
     while let Some(parent) = root.parent() {
-        if Some(root) == ceiling || fs::metadata(parent)?.dev() != device {
+        let writable = accessat(CWD, parent, Access::WRITE_OK, AtFlags::EACCESS).is_ok();
+        if Some(root) == ceiling || !writable || fs::metadata(parent)?.dev() != device {
             break;
         }
         root = parent;

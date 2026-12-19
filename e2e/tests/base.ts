@@ -41,6 +41,18 @@ export async function fillLogin(page: Page, t: Translate, user: string, password
   await page.getByRole('button', { name: t('login.submit'), exact: true }).click();
 }
 
+/** `root@pam`, com o segundo fator: entra já com as áreas protegidas liberadas. */
+export async function loginRoot(page: Page, t: Translate, path = '/') {
+  await page.goto(path);
+  await page.getByLabel(t('login.user')).fill('root');
+  await page.getByLabel(t('login.password')).fill('senha-de-teste');
+  await page.getByLabel(t('login.realm')).selectOption('pam');
+  await page.getByRole('button', { name: t('login.submit'), exact: true }).click();
+  await page.getByLabel(t('login.code')).fill('123456');
+  await page.getByRole('button', { name: t('login.verify') }).click();
+  await expect(page.getByRole('navigation', { name: t('nav.label') })).toBeVisible();
+}
+
 export async function login(page: Page, t: Translate, path = '/', user = 'admin') {
   await page.goto(path);
   await fillLogin(page, t, user);

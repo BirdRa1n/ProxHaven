@@ -1,7 +1,9 @@
+import { writeFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, login, test } from './base';
+import { expect, login, loginRoot, test } from './base';
 import { mockNetwork, network } from './network';
+import { area, mockTools } from './tools';
 
 async function check(page: Page, name: string) {
   const { violations } = await new AxeBuilder({ page }).analyze();
@@ -45,4 +47,31 @@ test('todas as telas são acessíveis e cabem na largura', async ({ page, t }) =
     async () => expect(page.getByText(t('console.connected'), { exact: true })).toBeVisible(),
     'console',
   );
+});
+
+test('as telas do servidor e dos containers são acessíveis', async ({ page, t }) => {
+  await mockTools(page);
+  await loginRoot(page, t, '/server/usage');
+  const visit = async (path: string, ready: () => Promise<void>, name: string) => {
+    await page.goto(path);
+    await ready();
+    await check(page, name);
+  };
+  const text = (value: string) => async () => expect(page.getByText(value, { exact: true }).first()).toBeVisible();
+  await visit('/server/usage', text(t('usage.disks')), 'servidor-uso');
+  await visit('/server/terminal', async () => expect(page.getByText(t('console.connected'))).toBeVisible(), 'servidor-terminal');
+  await visit('/account', text(t('account.logins')), 'conta');
+  await visit('/machines/pve/lxc/201/docker', text('nginx:latest'), 'docker');
+  await visit('/server/interfaces', text('vmbr0'), 'servidor-interfaces');
+  await page.getByRole('button', { name: t('hostnet.edit_name', { name: 'vmbr0' }) }).click();
+  await check(page, 'servidor-interface-editar');
+
+  writeFileSync(`${area}/${test.info().project.name}.conf`, 'porta = 80\n');
+  await visit(`/server/files?path=${encodeURIComponent(area)}`, text(`${test.info().project.name}.conf`), 'arquivos');
+  await page.getByRole('button', { name: t('files.actions_of', { name: `${test.info().project.name}.conf` }) }).click();
+  await check(page, 'arquivos-item');
+  await page.getByRole('button', { name: t('app.close'), exact: true }).click();
+  await page.getByRole('button', { name: `${test.info().project.name}.conf`, exact: true }).click();
+  await expect(page.getByRole('textbox')).toHaveValue('porta = 80\n');
+  await check(page, 'arquivos-editor');
 });

@@ -190,7 +190,7 @@ main#content { flex: 1; min-width: 0; width: 100%; max-width: 1680px; margin-inl
 .list-line a:hover { text-decoration: underline; }
 .warn-icon { flex: none; width: 18px; height: 18px; margin-top: 2px; fill: none; stroke: var(--accent-text); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .divided > * + * { padding-top: 12px; border-top: 1px solid var(--line-soft); }
-.table-scroll { overflow-x: auto; border: 1px solid var(--line-soft); border-radius: 10px; }
+.table-scroll { position: relative; overflow-x: auto; border: 1px solid var(--line-soft); border-radius: 10px; }
 table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
 th { padding: 10px 12px; text-align: left; font-weight: 400; font-size: 12px; color: var(--muted); background: #141418; border-bottom: 1px solid var(--line-strong); }
 td { padding: 11px 12px; border-bottom: 1px solid var(--line-soft); }
@@ -415,6 +415,7 @@ dialog > .list, dialog > .notice, dialog > .check { margin-bottom: 20px; }
 .crumbs a:nth-child(2)::before { content: none; }
 .filter { max-width: 320px; min-height: 38px; font-size: 14px; }
 .file-table { min-width: 720px; }
+.file-table .icon-button .icon { color: var(--muted); stroke-width: 3; }
 .file-table td:first-child { width: 45%; overflow-wrap: anywhere; }
 .file-name { display: inline-flex; align-items: center; gap: 10px; min-height: 28px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; text-decoration: none; overflow-wrap: anywhere; }
 .file-name.strong { font-weight: 500; }
@@ -447,6 +448,7 @@ dialog > .facts { margin-top: 16px; }
 /* Docker e rede do servidor */
 .docker-table { min-width: 860px; }
 .docker-table td { vertical-align: top; }
+.docker-table td:first-child { min-width: 150px; }
 .docker-table .sub { margin-top: 3px; }
 .docker-table .ports { max-width: 260px; font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
 .actions.tight { gap: 6px; justify-content: flex-end; flex-wrap: nowrap; }
