@@ -16,6 +16,8 @@ use crate::{ApiError, AppState};
 pub const COOKIE: &str = "__Host-proxhaven";
 const MAX_AGE: Duration = Duration::from_secs(8 * 60 * 60);
 const MAX_IDLE: Duration = Duration::from_secs(60 * 60);
+/// Tempo sem uso até as áreas sensíveis pedirem a confirmação de novo.
+const UNLOCKED: Duration = Duration::from_secs(15 * 60);
 const PENDING_AGE: Duration = Duration::from_secs(5 * 60);
 /// O ticket do Proxmox vale duas horas; é trocado na metade do prazo.
 const RENEW_AFTER: Duration = Duration::from_secs(60 * 60);
@@ -56,6 +58,8 @@ pub struct Session {
     ticket: AsyncMutex<(Ticket, Instant)>,
     created: Instant,
     active: Mutex<Instant>,
+    /// Última vez em que as áreas sensíveis foram usadas, depois de confirmar com o segundo fator.
+    unlocked: Mutex<Option<Instant>>,
     closed: watch::Sender<bool>,
     pub(crate) cache: AsyncMutex<Cache>,
     pub(crate) live: Live,
@@ -69,6 +73,23 @@ impl Session {
 
     pub fn touch(&self, now: Instant) {
         *lock(&self.active) = now;
+    }
+
+    /// O segundo fator acabou de ser conferido.
+    pub fn unlock(&self, now: Instant) {
+        *lock(&self.unlocked) = Some(now);
+    }
+
+    /// Confere se as áreas sensíveis estão liberadas. `using` conta como uso e renova o prazo.
+    pub fn is_unlocked(&self, now: Instant, using: bool) -> bool {
+        let mut unlocked = lock(&self.unlocked);
+        let valid = unlocked.is_some_and(|at| now.saturating_duration_since(at) < UNLOCKED);
+        if !valid {
+            *unlocked = None;
+        } else if using {
+            *unlocked = Some(now);
+        }
+        valid
     }
 
     /// Termina quando a sessão é encerrada.
@@ -103,7 +124,7 @@ pub struct Sessions {
 }
 
 impl Sessions {
-    pub fn create(&self, ticket: Ticket, now: Instant) -> SessionId {
+    pub fn create(&self, ticket: Ticket, second_factor: bool, now: Instant) -> SessionId {
         let id = SessionId::random();
         let session = Session {
             userid: ticket.userid.clone(),
@@ -111,6 +132,7 @@ impl Sessions {
             ticket: AsyncMutex::new((ticket, now)),
             created: now,
             active: Mutex::new(now),
+            unlocked: Mutex::new(second_factor.then_some(now)),
             closed: watch::Sender::new(false),
             cache: AsyncMutex::default(),
             live: Live::default(),
@@ -170,7 +192,17 @@ pub struct CurrentUser {
     pub session: Arc<Session>,
 }
 
+pub const ROOT: &str = "root@pam";
+
 impl CurrentUser {
+    pub fn require_root(&self) -> Result<(), ApiError> {
+        if self.userid == ROOT { Ok(()) } else { Err(ApiError::ROOT_ONLY) }
+    }
+
+    pub fn require_unlocked(&self, state: &AppState, using: bool) -> Result<(), ApiError> {
+        if self.session.is_unlocked(state.clock().now(), using) { Ok(()) } else { Err(ApiError::LOCKED) }
+    }
+
     /// Ticket do Proxmox para agir em nome do usuário.
     pub async fn ticket(&self, state: &AppState) -> Result<Ticket, ApiError> {
         match self.session.ticket(state).await {
@@ -204,6 +236,19 @@ impl FromRequestParts<AppState> for CurrentUser {
             session.touch(now);
         }
         Ok(Self { userid: session.userid.clone(), id, session })
+    }
+}
+
+/// Usuário que confirmou o segundo fator há pouco. Vem antes de ler o corpo do pedido.
+pub struct Unlocked(pub CurrentUser);
+
+impl FromRequestParts<AppState> for Unlocked {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, ApiError> {
+        let user = CurrentUser::from_request_parts(parts, state).await?;
+        user.require_unlocked(state, !parts.headers.contains_key("x-proxhaven-background"))?;
+        Ok(Self(user))
     }
 }
 

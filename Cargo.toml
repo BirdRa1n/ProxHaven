@@ -53,7 +53,6 @@ network = { path = "crates/network" }
 protocol = { path = "crates/protocol" }
 pve-client = { path = "crates/pve-client" }
 pve-mock = { path = "crates/pve-mock" }
-tools = { path = "crates/tools" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

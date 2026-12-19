@@ -1,4 +1,4 @@
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
 use std::str::FromStr;
 
@@ -17,7 +17,12 @@ pub struct Config {
     pub tls_key: Option<PathBuf>,
     pub pve_url: Url,
     pub helper_socket: PathBuf,
+    pub tools_socket: PathBuf,
     pub data_dir: PathBuf,
+    /// De onde chegam as conexões do proxy que fica na frente do painel, como o túnel da Cloudflare.
+    pub trusted_proxies: Vec<IpAddr>,
+    /// Cabeçalho em que esse proxy informa o endereço do visitante, como `cf-connecting-ip`.
+    pub client_ip_header: Option<String>,
 }
 
 impl Default for Config {
@@ -29,7 +34,10 @@ impl Default for Config {
             tls_key: None,
             pve_url: Url::parse("https://127.0.0.1:8006").expect("endereço fixo"),
             helper_socket: "/run/proxhaven/helper.sock".into(),
+            tools_socket: "/run/proxhaven-tools/tools.sock".into(),
             data_dir: "/var/lib/proxhaven".into(),
+            trusted_proxies: Vec::new(),
+            client_ip_header: None,
         }
     }
 }

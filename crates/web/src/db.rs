@@ -6,7 +6,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use rusqlite::{Connection, OptionalExtension};
 
 /// Cada item leva o banco da versão `n` para a `n + 1`. Nunca altere um item já publicado.
-const MIGRATIONS: [&str; 1] = ["
+const MIGRATIONS: [&str; 2] = [
+    "
     CREATE TABLE prefs (userid TEXT PRIMARY KEY, language TEXT NOT NULL) STRICT;
     CREATE TABLE audit (
         id INTEGER PRIMARY KEY,
@@ -17,7 +18,18 @@ const MIGRATIONS: [&str; 1] = ["
         target TEXT NOT NULL,
         result TEXT NOT NULL
     ) STRICT;
-"];
+",
+    "
+    CREATE TABLE logins (
+        id INTEGER PRIMARY KEY,
+        at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+        userid TEXT NOT NULL,
+        ip TEXT NOT NULL,
+        network TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX logins_userid ON logins (userid, at);
+",
+];
 
 /// Dados do painel: preferências e registro de ações. Nenhum segredo fica aqui.
 pub struct Db(Mutex<Connection>);
@@ -58,6 +70,27 @@ impl Db {
         let sql = "INSERT INTO prefs (userid, language) VALUES (?1, ?2)
                    ON CONFLICT (userid) DO UPDATE SET language = excluded.language";
         self.lock().execute(sql, [userid, language]).map(drop)
+    }
+
+    /// Guarda uma entrada no painel e descarta as antigas. `network` junta os endereços de uma mesma casa.
+    pub fn record_login(&self, userid: &str, ip: &str, network: &str) -> rusqlite::Result<()> {
+        let db = self.lock();
+        db.execute("DELETE FROM logins WHERE at < strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-90 days')", [])?;
+        db.execute("INSERT INTO logins (userid, ip, network) VALUES (?1, ?2, ?3)", [userid, ip, network]).map(drop)
+    }
+
+    /// Esta conta já entrou deste lugar nos últimos 30 dias.
+    pub fn knows_login(&self, account: &str, network: &str) -> rusqlite::Result<bool> {
+        let sql = "SELECT EXISTS (SELECT 1 FROM logins WHERE userid = ?1 AND network = ?2
+                   AND at > strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-30 days'))";
+        self.lock().query_row(sql, [account, network], |r| r.get(0))
+    }
+
+    /// Entradas da conta, da mais nova para a mais antiga: horário e endereço.
+    pub fn logins(&self, userid: &str) -> rusqlite::Result<Vec<(String, String)>> {
+        let db = self.lock();
+        let mut query = db.prepare("SELECT at, ip FROM logins WHERE userid = ?1 ORDER BY id DESC LIMIT 20")?;
+        query.query_map([userid], |r| Ok((r.get(0)?, r.get(1)?)))?.collect()
     }
 
     /// Registra uma ação antes de executá-la. Sem registro, a ação não acontece.

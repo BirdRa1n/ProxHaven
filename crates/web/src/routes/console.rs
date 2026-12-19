@@ -1,14 +1,16 @@
-use std::net::SocketAddr;
+use std::net::IpAddr;
 
 use axum::Json;
 use axum::extract::ws::WebSocketUpgrade;
-use axum::extract::{ConnectInfo, Path, State};
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, header};
 use axum::response::Response;
-use pve_client::GuestKind;
+use pve_client::ConsoleTarget;
 use serde::Serialize;
 
-use super::guests::GuestPath;
+use super::guests::{GuestPath, check_node};
+use crate::client_ip::ClientIp;
+use crate::console::Console;
 use crate::{ApiError, AppState, CurrentUser, console};
 
 #[derive(Serialize)]
@@ -22,25 +24,46 @@ pub struct ConsoleReply {
 
 pub async fn open(
     State(state): State<AppState>,
-    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    ClientIp(ip): ClientIp,
     user: CurrentUser,
     GuestPath(guest): GuestPath,
 ) -> Result<Json<ConsoleReply>, ApiError> {
-    let target = format!("{}/{}/{}", guest.node, guest.kind.as_str(), guest.vmid);
-    let entry = state.db().audit(&user.userid, &addr.ip().to_string(), "console", &target)?;
+    let name = format!("{}/{}/{}", guest.node, guest.kind.as_str(), guest.vmid);
+    start(&state, ip, user, ConsoleTarget::Guest(guest), &name).await
+}
+
+/// Terminal do servidor: vale por uma senha de root, então pede tudo.
+pub async fn open_node(
+    State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
+    user: CurrentUser,
+    Path(node): Path<String>,
+) -> Result<Json<ConsoleReply>, ApiError> {
+    check_node(&node)?;
+    user.require_root()?;
+    user.require_unlocked(&state, true)?;
+    let name = node.clone();
+    start(&state, ip, user, ConsoleTarget::Node(node), &name).await
+}
+
+async fn start(
+    state: &AppState,
+    ip: IpAddr,
+    user: CurrentUser,
+    target: ConsoleTarget,
+    name: &str,
+) -> Result<Json<ConsoleReply>, ApiError> {
+    let entry = state.db().audit(&user.userid, &ip.to_string(), "console", name)?;
     let result = async {
-        let (ticket, guest) = (&user.ticket(&state).await?, &guest);
-        Ok(state.call(|pve| async move { pve.open_console(ticket, guest).await }).await?)
+        let (ticket, target) = (&user.ticket(state).await?, &target);
+        Ok(state.call(|pve| async move { pve.open_console(ticket, target).await }).await?)
     }
     .await;
     state.db().finish_audit(entry, result.as_ref().map_or_else(|e: &ApiError| e.code, |_| "ok"));
     let ticket = result?;
     let password = ticket.password.as_ref().map(|p| p.expose().to_owned());
-    let kind = match guest.kind {
-        GuestKind::Lxc => "term",
-        GuestKind::Qemu => "vnc",
-    };
-    let id = state.consoles().add(user.id, guest, ticket, state.clock().now());
+    let kind = if target.is_terminal() { "term" } else { "vnc" };
+    let id = state.consoles().add(user.id, Console { target, ticket }, state.clock().now());
     Ok(Json(ConsoleReply { id, kind, password }))
 }
 
@@ -56,12 +79,12 @@ pub async fn connect(
         return Err(ApiError::INVALID_CSRF);
     }
     let grant = state.consoles().take(&id, &user.id, state.clock().now()).ok_or(ApiError::INVALID_CSRF)?;
-    let kind = grant.guest.kind;
+    let terminal = grant.target.is_terminal();
     let (ticket, grant) = (&user.ticket(&state).await?, &grant);
-    let connect = state.call(|pve| async move { pve.console_socket(ticket, &grant.guest, &grant.ticket).await });
+    let connect = state.call(|pve| async move { pve.console_socket(ticket, &grant.target, &grant.ticket).await });
     let proxmox = connect.await?;
     let upgrade = upgrade.protocols(["binary"]);
-    Ok(upgrade.on_upgrade(move |browser| console::bridge(state, user, kind, browser, proxmox)))
+    Ok(upgrade.on_upgrade(move |browser| console::bridge(state, user, terminal, browser, proxmox)))
 }
 
 fn same_origin(state: &AppState, headers: &HeaderMap) -> bool {

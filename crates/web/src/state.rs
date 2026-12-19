@@ -2,13 +2,14 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
+use protocol::tools::ToolsClient;
 use protocol::{HelperClient, Request, Response};
 use pve_client::{PveClient, PveError};
 use tokio::sync::RwLock;
 
 use crate::Config;
 use crate::clock::Clock;
-use crate::console::Grants;
+use crate::console::{Downloads, Grants};
 use crate::db::Db;
 use crate::limiter::Limiter;
 use crate::session::Sessions;
@@ -39,6 +40,8 @@ struct Inner {
     timing: Timing,
     clock: Clock,
     helper: HelperClient,
+    tools: ToolsClient,
+    downloads: Downloads,
     pve: RwLock<Option<PveClient>>,
     sessions: Sessions,
     limiter: Limiter,
@@ -49,9 +52,14 @@ struct Inner {
 
 impl AppState {
     pub fn new(config: Config, timing: Timing) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        if config.trusted_proxies.is_empty() == config.client_ip_header.is_some() {
+            return Err("trusted_proxies e client_ip_header só funcionam juntos".into());
+        }
         let db = Db::open(&config.data_dir)?;
         Ok(Self(Arc::new(Inner {
             helper: HelperClient::new(config.helper_socket.clone()),
+            tools: ToolsClient::new(config.tools_socket.clone()),
+            downloads: Downloads::default(),
             config,
             timing,
             clock: Clock::default(),
@@ -98,6 +106,14 @@ impl AppState {
 
     pub(crate) fn helper(&self) -> &HelperClient {
         &self.0.helper
+    }
+
+    pub(crate) fn tools(&self) -> &ToolsClient {
+        &self.0.tools
+    }
+
+    pub(crate) fn downloads(&self) -> &Downloads {
+        &self.0.downloads
     }
 
     /// Executa uma chamada ao Proxmox. Se o certificado mudou, busca o novo e tenta mais uma vez.

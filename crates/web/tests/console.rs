@@ -181,3 +181,21 @@ async fn console_is_audited() {
         db.query_row("SELECT action, result FROM audit", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
     assert_eq!(row, ("console".into(), "ok".into()));
 }
+
+#[tokio::test]
+async fn the_server_terminal_is_only_for_root() {
+    let fx = start().await;
+    let addr = serve(&fx).await;
+    let mut other = fx.login_totp("totp", "pve").await;
+    assert_eq!(other.post("/api/nodes/pve/console", json!({})).await.code(), "tools.root_only");
+
+    let mut root = fx.login_totp("root", "pam").await;
+    let reply = root.post("/api/nodes/pve/console", json!({})).await;
+    assert_eq!((reply.status, &reply.body["type"]), (StatusCode::OK, &json!("term")));
+    let mut socket = connect(addr, &root, &reply.body, Some(&format!("https://{addr}"))).await.unwrap();
+    socket.send("0:3:ls\n".into()).await.unwrap();
+    assert_eq!(receive(&mut socket).await.unwrap().into_data().as_ref(), b"0:3:ls\n");
+
+    fx.state.clock().advance(16 * MINUTE);
+    assert_eq!(root.post("/api/nodes/pve/console", json!({})).await.code(), "auth.locked");
+}

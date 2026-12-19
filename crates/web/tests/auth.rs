@@ -3,7 +3,7 @@ mod common;
 use std::time::Duration;
 
 use axum::http::{Method, StatusCode, header};
-use common::start;
+use common::{start, start_config};
 use pve_mock::{PASSWORD, TOTP};
 use serde_json::json;
 
@@ -95,8 +95,27 @@ async fn ninth_failure_is_limited() {
     let limited = browser.login("admin", PASSWORD).await;
     assert_eq!((limited.status, limited.code()), (StatusCode::TOO_MANY_REQUESTS, "auth.rate_limited"));
 
-    // Mesma conta, endereços diferentes, em IPv4 e variando maiúsculas.
-    const IPS: [&str; 9] = [
+    fx.state.clock().advance(11 * MINUTE);
+    assert_eq!(browser.login("admin", PASSWORD).await.status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn one_house_counts_as_one_address_in_ipv6() {
+    let fx = start().await;
+    let mut browser = fx.browser();
+    for ip in ["[2001:db8::1]", "[2001:db8::2:1]"].into_iter().cycle().take(8) {
+        browser.ip = ip;
+        assert_eq!(browser.login("admin", "errada").await.status.as_u16(), 401);
+    }
+    browser.ip = "[2001:db8::ffff]";
+    assert_eq!(browser.login("admin", PASSWORD).await.status.as_u16(), 429);
+    browser.ip = "[2001:db8:0:1::1]";
+    assert_eq!(browser.login("admin", PASSWORD).await.status.as_u16(), 200);
+}
+
+#[tokio::test]
+async fn a_stranger_cannot_lock_the_owner_out() {
+    const IPS: [&str; 8] = [
         "198.51.100.1",
         "198.51.100.2",
         "198.51.100.3",
@@ -105,15 +124,73 @@ async fn ninth_failure_is_limited() {
         "198.51.100.6",
         "198.51.100.7",
         "198.51.100.8",
-        "198.51.100.9",
     ];
-    for (i, ip) in IPS.into_iter().enumerate() {
-        browser.ip = ip;
-        let reply = browser.login("viewer", "errada").await;
-        assert_eq!(reply.status.as_u16(), if i < 8 { 401 } else { 429 }, "tentativa {}", i + 1);
+    let fx = start().await;
+    fx.login("viewer").await;
+    let mut stranger = fx.browser();
+    let mut refused = 0;
+    for ip in IPS.into_iter().cycle().take(64) {
+        stranger.ip = ip;
+        // Variar maiúsculas não dá uma conta nova.
+        let name = if refused % 2 == 0 { "viewer" } else { "Viewer" };
+        refused += usize::from(stranger.login(name, "errada").await.status.as_u16() == 429);
     }
-    fx.state.clock().advance(11 * MINUTE);
-    assert_eq!(browser.login("viewer", PASSWORD).await.status, StatusCode::OK);
+    assert_eq!(refused, 4, "a conta aceita 60 erros de endereços desconhecidos");
+    stranger.ip = "203.0.113.9";
+    assert_eq!(stranger.login("viewer", PASSWORD).await.status.as_u16(), 429);
+    assert_eq!(fx.browser().login("viewer", PASSWORD).await.status.as_u16(), 200, "de casa, o dono entra");
+}
+
+#[tokio::test]
+async fn the_visitor_address_comes_only_from_a_trusted_proxy() {
+    let fx = start_config(None, |c| {
+        c.trusted_proxies = vec!["192.0.2.100".parse().unwrap()];
+        c.client_ip_header = Some("cf-connecting-ip".into());
+    })
+    .await;
+    let login = |from: &'static str, told: &'static str| {
+        let mut browser = fx.browser();
+        browser.ip = from;
+        browser.told = Some(told);
+        async move {
+            assert_eq!(browser.login("admin", PASSWORD).await.status, StatusCode::OK);
+            browser.get("/api/auth/logins").await.body[0]["ip"].clone()
+        }
+    };
+    assert_eq!(login("192.0.2.100", "203.0.113.7").await, "203.0.113.7");
+    assert_eq!(login("192.0.2.100", "198.51.100.1, 203.0.113.8").await, "203.0.113.8", "o último é o do proxy");
+    assert_eq!(login("192.0.2.100", "lixo").await, "192.0.2.100");
+    assert_eq!(login("203.0.113.50", "203.0.113.7").await, "203.0.113.50", "não é o proxy");
+}
+
+#[tokio::test]
+async fn unlocking_needs_password_and_code() {
+    let fx = start().await;
+    let mut browser = fx.login_totp("totp", "pve").await;
+    let try_it = json!({ "op": "list", "path": "/" });
+    assert_eq!(browser.post("/api/files/201", try_it.clone()).await.status, StatusCode::OK, "acabou de entrar");
+    // Usar renova o prazo; o que a página faz sozinha, não.
+    fx.state.clock().advance(10 * MINUTE);
+    assert_eq!(browser.post("/api/files/201", try_it.clone()).await.status, StatusCode::OK);
+    fx.state.clock().advance(16 * MINUTE);
+    assert_eq!(browser.post("/api/files/201", try_it.clone()).await.code(), "auth.locked");
+
+    let mut unlock = async |password: &str, code: &str| {
+        browser.post("/api/auth/unlock", json!({ "password": password, "code": code })).await
+    };
+    assert_eq!(unlock("errada", TOTP).await.code(), "auth.invalid");
+    assert_eq!(unlock(PASSWORD, "000000").await.code(), "auth.totp_invalid");
+    assert_eq!(unlock(PASSWORD, TOTP).await.status, StatusCode::NO_CONTENT);
+    assert_eq!(browser.post("/api/files/201", try_it).await.status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn an_account_without_second_factor_cannot_unlock() {
+    let fx = start().await;
+    let mut browser = fx.login("admin").await;
+    assert_eq!(browser.post("/api/files/201", json!({ "op": "list", "path": "/" })).await.code(), "auth.locked");
+    let reply = browser.post("/api/auth/unlock", json!({ "password": PASSWORD, "code": TOTP })).await;
+    assert_eq!((reply.status, reply.code()), (StatusCode::FORBIDDEN, "auth.tfa_required"));
 }
 
 #[tokio::test]

@@ -1,5 +1,7 @@
 use futures_util::{SinkExt, StreamExt};
-use pve_client::{GuestKind, GuestRef, Login, PowerAction, PveClient, PveError, Secret, Ticket, Timeframe, Upid};
+use pve_client::{
+    ConsoleTarget, GuestKind, GuestRef, Login, PowerAction, PveClient, PveError, Secret, Ticket, Timeframe, Upid,
+};
 use pve_mock::{MockPve, PASSWORD};
 
 const GIB: u64 = 1 << 30;
@@ -210,9 +212,9 @@ async fn exact_permissions_for_a_path() {
 async fn container_console_is_authenticated() {
     let (_mock, client, ticket) = connect("admin").await;
     let target = guest(GuestKind::Lxc, 201);
-    let console = client.open_console(&ticket, &target).await.unwrap();
+    let console = client.open_console(&ticket, &ConsoleTarget::Guest(target.clone())).await.unwrap();
     assert!(console.password.is_none() && !format!("{console:?}").contains("console+"));
-    let mut socket = client.console_socket(&ticket, &target, &console).await.unwrap();
+    let mut socket = client.console_socket(&ticket, &ConsoleTarget::Guest(target.clone()), &console).await.unwrap();
     socket.stream.send("0:2:ls".into()).await.unwrap();
     assert_eq!(socket.stream.next().await.unwrap().unwrap().into_data().as_ref(), b"0:2:ls");
 }
@@ -221,9 +223,9 @@ async fn container_console_is_authenticated() {
 async fn vm_console_has_temporary_password() {
     let (_mock, client, ticket) = connect("admin").await;
     let target = guest(GuestKind::Qemu, 301);
-    let console = client.open_console(&ticket, &target).await.unwrap();
+    let console = client.open_console(&ticket, &ConsoleTarget::Guest(target.clone())).await.unwrap();
     assert_eq!(console.password.as_ref().unwrap().expose(), "vnc-temp");
-    let mut socket = client.console_socket(&ticket, &target, &console).await.unwrap();
+    let mut socket = client.console_socket(&ticket, &ConsoleTarget::Guest(target.clone()), &console).await.unwrap();
     socket.stream.send(vec![1, 2, 3].into()).await.unwrap();
     assert_eq!(socket.stream.next().await.unwrap().unwrap().into_data().as_ref(), [1, 2, 3]);
 }

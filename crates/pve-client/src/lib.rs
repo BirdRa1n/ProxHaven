@@ -12,7 +12,7 @@ mod tasks;
 mod tls;
 
 pub use auth::{Login, PendingTfa, Permissions, Realm, Secret, Ticket};
-pub use console::{ConsoleSocket, ConsoleTicket, WsStream};
+pub use console::{ConsoleSocket, ConsoleTarget, ConsoleTicket, WsStream};
 pub use error::PveError;
 pub use guests::{Guest, GuestDetail, GuestKind, GuestRef, Node, Storage};
 pub use http::PveClient;

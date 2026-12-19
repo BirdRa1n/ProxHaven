@@ -1,14 +1,13 @@
-use std::net::SocketAddr;
-
 use axum::Json;
+use axum::extract::State;
 use axum::extract::rejection::JsonRejection;
-use axum::extract::{ConnectInfo, State};
 use axum::http::StatusCode;
 use protocol::network::{NetErrorCode, NetOp, NetReply, NetworkRequest, NetworkView};
 use protocol::{HelperError, Request, Response};
 use pve_client::PveError;
 use serde_json::Value;
 
+use crate::client_ip::ClientIp;
 use crate::{ApiError, AppState, CurrentUser, overview};
 
 pub async fn show(State(state): State<AppState>, user: CurrentUser) -> Result<Json<NetworkView>, ApiError> {
@@ -20,7 +19,7 @@ pub async fn show(State(state): State<AppState>, user: CurrentUser) -> Result<Js
 
 pub async fn run(
     State(state): State<AppState>,
-    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    ClientIp(ip): ClientIp,
     user: CurrentUser,
     request: Result<Json<NetworkRequest>, JsonRejection>,
 ) -> Result<Json<NetReply>, ApiError> {
@@ -32,7 +31,7 @@ pub async fn run(
         return Err(ApiError::INVALID_REQUEST);
     }
     let userid = user.ticket(&state).await?.userid;
-    let entry = state.db().audit(&userid, &addr.ip().to_string(), &action(&request.op), "")?;
+    let entry = state.db().audit(&userid, &ip.to_string(), &action(&request.op), "")?;
     let result = call(&state, &user, request).await;
     state.db().finish_audit(entry, result.as_ref().map_or_else(|error| error.code, |_| "ok"));
     result.map(Json)

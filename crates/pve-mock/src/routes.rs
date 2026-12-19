@@ -35,6 +35,8 @@ pub fn router(state: Shared) -> Router {
         .route("/nodes/{node}/qemu/{vmid}/agent/network-get-interfaces", get(agent))
         .route("/nodes/{node}/{kind}/{vmid}/status/{action}", post(power))
         .route("/nodes/{node}/lxc/{vmid}/termproxy", post(console))
+        .route("/nodes/{node}/termproxy", post(node_console))
+        .route("/nodes/{node}/vncwebsocket", get(node_websocket))
         .route("/nodes/{node}/qemu/{vmid}/vncproxy", post(console))
         .route("/nodes/{node}/{kind}/{vmid}/vncwebsocket", get(websocket))
         .route_layer(middleware::from_fn_with_state(state.clone(), authenticate));
@@ -405,6 +407,28 @@ async fn console(
         }
     }
     data(out)
+}
+
+/// Terminal do servidor, guardado como a máquina 0.
+async fn node_console(Extract(state): Extract<Shared>, Extension(user): Extension<User>) -> Response {
+    if user.0 == "viewer@pve" {
+        return fail(403, "Permission check failed (/nodes/pve, Sys.Console)");
+    }
+    let mut state = state.lock().unwrap();
+    let serial = state.next();
+    let ticket = format!("PVEVNC:{serial:08X}::node+/{serial}==");
+    state.consoles.insert(ticket.clone(), 0);
+    data(json!({ "port": 5901, "ticket": ticket, "user": user.0, "upid": "UPID:pve:console" }))
+}
+
+async fn node_websocket(
+    state: Extract<Shared>,
+    user: Extension<User>,
+    Path(node): Path<String>,
+    query: Query<HashMap<String, String>>,
+    upgrade: WebSocketUpgrade,
+) -> Response {
+    websocket(state, user, Path((node, "lxc".into(), 0)), query, upgrade).await
 }
 
 async fn websocket(

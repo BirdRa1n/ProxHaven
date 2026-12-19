@@ -16,6 +16,28 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 pub type WsStream = WebSocketStream<TlsStream<TcpStream>>;
 
 /// Autorização temporária para abrir um console.
+/// Onde o console abre.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConsoleTarget {
+    Guest(GuestRef),
+    /// Terminal do próprio servidor.
+    Node(String),
+}
+
+impl ConsoleTarget {
+    /// Terminal de texto, e não a tela de uma VM.
+    pub fn is_terminal(&self) -> bool {
+        !matches!(self, Self::Guest(GuestRef { kind: GuestKind::Qemu, .. }))
+    }
+
+    fn path(&self, last: &str) -> Vec<String> {
+        match self {
+            Self::Guest(guest) => guest.path(&[last]),
+            Self::Node(node) => ["nodes", node, last].map(str::to_owned).into(),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct ConsoleTicket {
     port: u16,
@@ -32,7 +54,7 @@ pub struct ConsoleSocket {
 }
 
 impl PveClient {
-    pub async fn open_console(&self, ticket: &Ticket, guest: &GuestRef) -> Result<ConsoleTicket, PveError> {
+    pub async fn open_console(&self, ticket: &Ticket, target: &ConsoleTarget) -> Result<ConsoleTicket, PveError> {
         #[derive(Deserialize)]
         struct Raw {
             #[serde(deserialize_with = "number_or_text")]
@@ -41,12 +63,11 @@ impl PveClient {
             user: String,
             password: Option<String>,
         }
-        let raw: Raw = match guest.kind {
-            GuestKind::Lxc => self.post(Some(ticket), &guest.path(&["termproxy"]), &[]).await?,
-            GuestKind::Qemu => {
-                let form = [("websocket", "1"), ("generate-password", "1")];
-                self.post(Some(ticket), &guest.path(&["vncproxy"]), &form).await?
-            }
+        let raw: Raw = if target.is_terminal() {
+            self.post(Some(ticket), &target.path("termproxy"), &[]).await?
+        } else {
+            let form = [("websocket", "1"), ("generate-password", "1")];
+            self.post(Some(ticket), &target.path("vncproxy"), &form).await?
         };
         Ok(ConsoleTicket {
             port: raw.port,
@@ -56,14 +77,14 @@ impl PveClient {
         })
     }
 
-    /// Conecta ao console. Em containers, também faz a autenticação do terminal.
+    /// Conecta ao console. Em terminais, também faz a autenticação do terminal.
     pub async fn console_socket(
         &self,
         ticket: &Ticket,
-        guest: &GuestRef,
+        target: &ConsoleTarget,
         console: &ConsoleTicket,
     ) -> Result<ConsoleSocket, PveError> {
-        timeout(CONNECT_TIMEOUT, self.connect_console(ticket, guest, console))
+        timeout(CONNECT_TIMEOUT, self.connect_console(ticket, target, console))
             .await
             .map_err(|_| PveError::Unreachable)?
     }
@@ -71,10 +92,10 @@ impl PveClient {
     async fn connect_console(
         &self,
         ticket: &Ticket,
-        guest: &GuestRef,
+        target: &ConsoleTarget,
         console: &ConsoleTicket,
     ) -> Result<ConsoleSocket, PveError> {
-        let mut url = self.endpoint(&guest.path(&["vncwebsocket"]));
+        let mut url = self.endpoint(&target.path("vncwebsocket"));
         url.query_pairs_mut()
             .append_pair("port", &console.port.to_string())
             .append_pair("vncticket", console.ticket.expose());
@@ -99,7 +120,7 @@ impl PveClient {
         })?;
 
         let mut early = Vec::new();
-        if guest.kind == GuestKind::Lxc {
+        if target.is_terminal() {
             let hello = format!("{}:{}\n", console.user, console.ticket.expose());
             stream.send(Message::text(hello)).await.map_err(|_| PveError::Unreachable)?;
             let reply = match stream.next().await {

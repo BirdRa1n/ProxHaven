@@ -1,6 +1,7 @@
 //! Servidor web do ProxHaven: interface, sessões e API do painel.
 
 mod assets;
+mod client_ip;
 mod clock;
 mod config;
 mod console;

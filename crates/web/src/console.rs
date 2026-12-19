@@ -5,8 +5,10 @@ use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use axum::extract::ws::{Message as Browser, WebSocket};
+use files::FileOp;
 use futures_util::{SinkExt, StreamExt};
-use pve_client::{ConsoleSocket, ConsoleTicket, GuestKind, GuestRef};
+use protocol::tools::Place;
+use pve_client::{ConsoleSocket, ConsoleTarget, ConsoleTicket};
 use tokio_tungstenite::tungstenite::Message as Proxmox;
 
 use crate::session::SessionId;
@@ -15,37 +17,45 @@ use crate::{AppState, CurrentUser};
 const GRANT_AGE: Duration = Duration::from_secs(30);
 const SESSION_CHECK: Duration = Duration::from_secs(30);
 
-/// Acesso liberado a um console: vale uma vez, por pouco tempo e só para a sessão que pediu.
-pub struct Grant {
-    session: SessionId,
-    pub guest: GuestRef,
+pub struct Console {
+    pub target: ConsoleTarget,
     pub ticket: ConsoleTicket,
-    at: Instant,
 }
 
-#[derive(Default)]
-pub struct Grants(Mutex<HashMap<String, Grant>>);
+/// Acessos liberados: cada um vale uma vez, por pouco tempo e só para a sessão que pediu.
+pub struct Once<T>(Mutex<HashMap<String, (SessionId, T, Instant)>>);
 
-impl Grants {
-    pub fn add(&self, session: SessionId, guest: GuestRef, ticket: ConsoleTicket, now: Instant) -> String {
+pub type Grants = Once<Console>;
+/// Arquivos prontos para baixar. O navegador baixa por um endereço comum, sem o token anti-CSRF e sem
+/// o caminho do arquivo aparecer nele.
+pub type Downloads = Once<(Place, FileOp)>;
+
+impl<T> Default for Once<T> {
+    fn default() -> Self {
+        Self(Mutex::default())
+    }
+}
+
+impl<T> Once<T> {
+    pub fn add(&self, session: SessionId, value: T, now: Instant) -> String {
         let id = crate::session::random_token();
         let mut grants = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        grants.retain(|_, g| now.saturating_duration_since(g.at) < GRANT_AGE);
-        grants.insert(id.clone(), Grant { session, guest, ticket, at: now });
+        grants.retain(|_, (_, _, at)| now.saturating_duration_since(*at) < GRANT_AGE);
+        grants.insert(id.clone(), (session, value, now));
         id
     }
 
-    pub fn take(&self, id: &str, session: &SessionId, now: Instant) -> Option<Grant> {
+    pub fn take(&self, id: &str, session: &SessionId, now: Instant) -> Option<T> {
         let mut grants = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        if grants.get(id)?.session != *session {
+        if grants.get(id)?.0 != *session {
             return None;
         }
-        grants.remove(id).filter(|g| now.saturating_duration_since(g.at) < GRANT_AGE)
+        grants.remove(id).filter(|(_, _, at)| now.saturating_duration_since(*at) < GRANT_AGE).map(|(_, value, _)| value)
     }
 }
 
 /// Repassa os dois lados até um deles fechar ou a sessão terminar.
-pub async fn bridge(state: AppState, user: CurrentUser, kind: GuestKind, browser: WebSocket, proxmox: ConsoleSocket) {
+pub async fn bridge(state: AppState, user: CurrentUser, terminal: bool, browser: WebSocket, proxmox: ConsoleSocket) {
     let (mut to_browser, mut from_browser) = browser.split();
     let (mut to_proxmox, mut from_proxmox) = proxmox.stream.split();
     if !proxmox.early.is_empty() && to_browser.send(Browser::Binary(proxmox.early.into())).await.is_err() {
@@ -59,8 +69,10 @@ pub async fn bridge(state: AppState, user: CurrentUser, kind: GuestKind, browser
                 Browser::Close(_) => break,
                 Browser::Ping(_) | Browser::Pong(_) => continue,
             };
-            if typed(kind, message.clone().into_data().as_ref()) {
-                user.session.touch(state.clock().now());
+            if typed(terminal, message.clone().into_data().as_ref()) {
+                let now = state.clock().now();
+                user.session.touch(now);
+                user.session.is_unlocked(now, true);
             }
             if to_proxmox.send(message).await.is_err() {
                 break;
@@ -97,10 +109,11 @@ pub async fn bridge(state: AppState, user: CurrentUser, kind: GuestKind, browser
 }
 
 /// Teclado ou mouse. Sinais automáticos do terminal e pedidos de imagem do VNC não contam.
-fn typed(kind: GuestKind, data: &[u8]) -> bool {
-    match kind {
-        GuestKind::Lxc => data.starts_with(b"0:"),
+fn typed(terminal: bool, data: &[u8]) -> bool {
+    if terminal {
+        data.starts_with(b"0:")
+    } else {
         // 4 e 5 são teclado e mouse; 255 com 0 é a tecla na extensão do QEMU, usada pelo noVNC.
-        GuestKind::Qemu => matches!(data, [4 | 5, ..] | [255, 0, ..]),
+        matches!(data, [4 | 5, ..] | [255, 0, ..])
     }
 }

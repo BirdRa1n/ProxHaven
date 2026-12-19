@@ -1,8 +1,6 @@
-use std::net::SocketAddr;
-
 use axum::Json;
 use axum::extract::rejection::{JsonRejection, QueryRejection};
-use axum::extract::{ConnectInfo, FromRequestParts, Path, Query, State};
+use axum::extract::{FromRequestParts, Path, Query, State};
 use axum::http::request::Parts;
 use pve_client::{
     Guest, GuestDetail, GuestKind, GuestRef, LogLine, PowerAction, PveError, Sample, Storage, TaskEntry, TaskStatus,
@@ -10,6 +8,7 @@ use pve_client::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::client_ip::ClientIp;
 use crate::{ApiError, AppState, CurrentUser, tasks};
 
 /// Máquina indicada no endereço. Só aceita nomes de servidor válidos.
@@ -31,7 +30,7 @@ impl FromRequestParts<AppState> for GuestPath {
     }
 }
 
-fn check_node(node: &str) -> Result<(), ApiError> {
+pub fn check_node(node: &str) -> Result<(), ApiError> {
     let valid = !node.is_empty() && node.len() <= 63 && node.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
     if valid { Ok(()) } else { Err(ApiError::NOT_FOUND) }
 }
@@ -113,14 +112,14 @@ pub struct PowerReply {
 
 pub async fn power(
     State(state): State<AppState>,
-    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    ClientIp(ip): ClientIp,
     user: CurrentUser,
     GuestPath(id): GuestPath,
     form: Result<Json<PowerForm>, JsonRejection>,
 ) -> Result<Json<PowerReply>, ApiError> {
     let Json(form) = form.map_err(|_| ApiError::INVALID_REQUEST)?;
     let ticket = user.ticket(&state).await?;
-    let task = tasks::power(&state, ticket, &addr.ip().to_string(), id, form.action).await?;
+    let task = tasks::power(&state, ticket, &ip.to_string(), id, form.action).await?;
     Ok(Json(PowerReply { task }))
 }
 

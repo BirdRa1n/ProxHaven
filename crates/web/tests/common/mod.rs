@@ -2,24 +2,33 @@
 
 use std::net::SocketAddr;
 use std::os::unix::fs::MetadataExt;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Method, Request, StatusCode, header};
-use pve_mock::{MockPve, PASSWORD};
+use protocol::tools::{DockerReply, ToolCode, ToolOp, ToolReply, ToolsRequest, Usage};
+use protocol::{read_frame, write_frame};
+use pve_mock::{MockPve, PASSWORD, TOTP};
 use serde_json::{Value, json};
 use tempfile::TempDir;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::UnixListener;
 use tower::ServiceExt;
 use web::{AppState, Config, Timing};
 
 pub const NAT: &str = "-A PREROUTING -p tcp -m tcp --dport 443 -j DNAT --to-destination 192.0.2.99:443";
 
+/// Pedidos que chegaram ao serviço de ferramentas simulado.
+pub type ToolCalls = Arc<Mutex<Vec<ToolOp>>>;
+
 pub struct Fixture {
     pub app: Router,
     pub state: AppState,
     pub mock: MockPve,
+    pub tools: ToolCalls,
     pub dir: TempDir,
 }
 
@@ -27,8 +36,45 @@ pub async fn start() -> Fixture {
     start_with(None).await
 }
 
+/// Faz as operações de arquivos de verdade e responde o resto com algo fixo. A conferência de quem
+/// pede é testada no próprio serviço.
+async fn fake_tools(listener: UnixListener, calls: ToolCalls) {
+    while let Ok((mut stream, _)) = listener.accept().await {
+        let calls = calls.clone();
+        tokio::spawn(async move {
+            let request: ToolsRequest = serde_json::from_slice(&read_frame(&mut stream, 1 << 20).await?)?;
+            let mut body = Vec::new();
+            stream.read_to_end(&mut body).await?;
+            calls.lock().unwrap().push(request.op.clone());
+            let mut content = Vec::new();
+            let reply = match request.op {
+                ToolOp::Files { op, .. } => match files::run(op, &files::Rules::default(), &mut body.as_slice()) {
+                    Ok((reply, file)) => {
+                        if let Some(mut file) = file {
+                            std::io::Read::read_to_end(&mut file, &mut content)?;
+                        }
+                        ToolReply::Files(reply)
+                    }
+                    Err(e) => ToolReply::Refused { code: ToolCode::File(e.code), detail: e.detail },
+                },
+                ToolOp::Docker { .. } => ToolReply::Docker(DockerReply::Done),
+                ToolOp::Usage { .. } => ToolReply::Usage(Usage { disks: Vec::new(), interfaces: Vec::new() }),
+                ToolOp::HostNet { .. } => {
+                    ToolReply::Refused { code: ToolCode::NetInvalid, detail: Some("gateway".into()) }
+                }
+            };
+            write_frame(&mut stream, &reply).await?;
+            stream.write_all(&content).await
+        });
+    }
+}
+
 /// `legacy` cria o banco do WG Manager com o SQL informado.
 pub async fn start_with(legacy: Option<&str>) -> Fixture {
+    start_config(legacy, |_| {}).await
+}
+
+pub async fn start_config(legacy: Option<&str>, change: impl FnOnce(&mut Config)) -> Fixture {
     let mock = MockPve::start().await;
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().to_owned();
@@ -53,19 +99,25 @@ pub async fn start_with(legacy: Option<&str>) -> Fixture {
     let listener = helper::bind(&helper).unwrap();
     tokio::spawn(helper::serve(listener, helper));
 
-    let config = Config {
+    let tools = ToolCalls::default();
+    let listener = UnixListener::bind(root.join("tools.sock")).unwrap();
+    tokio::spawn(fake_tools(listener, tools.clone()));
+
+    let mut config = Config {
         pve_url: mock.url(),
         helper_socket: root.join("helper.sock"),
+        tools_socket: root.join("tools.sock"),
         data_dir: root.join("data"),
         ..Config::default()
     };
+    change(&mut config);
     let timing = Timing {
         poll: Duration::from_millis(50),
         retry_max: Duration::from_millis(400),
         task_poll: Duration::from_millis(20),
     };
     let state = AppState::new(config, timing).unwrap();
-    Fixture { app: web::router(state.clone()), state, mock, dir }
+    Fixture { app: web::router(state.clone()), state, mock, tools, dir }
 }
 
 pub fn write_certificate(dir: &TempDir, der: &[u8]) {
@@ -90,13 +142,15 @@ impl Reply {
 pub struct Browser {
     pub app: Router,
     pub ip: &'static str,
+    /// Endereço que um proxy diria ser o do visitante.
+    pub told: Option<&'static str>,
     pub cookie: Option<String>,
     pub csrf: Option<String>,
 }
 
 impl Fixture {
     pub fn browser(&self) -> Browser {
-        Browser { app: self.app.clone(), ip: "192.0.2.100", cookie: None, csrf: None }
+        Browser { app: self.app.clone(), ip: "192.0.2.100", told: None, cookie: None, csrf: None }
     }
 
     pub async fn login(&self, user: &str) -> Browser {
@@ -105,6 +159,18 @@ impl Fixture {
         assert_eq!(reply.status, StatusCode::OK, "{reply:?}");
         let me = browser.get("/api/auth/me").await;
         browser.csrf = me.body["csrf"].as_str().map(Into::into);
+        browser
+    }
+}
+
+impl Fixture {
+    /// Entra com senha e código: já com as áreas sensíveis liberadas.
+    pub async fn login_totp(&self, user: &str, realm: &str) -> Browser {
+        let mut browser = self.browser();
+        let form = json!({ "username": user, "realm": realm, "password": PASSWORD });
+        assert_eq!(browser.post("/api/auth/login", form).await.body["totp"], true);
+        assert_eq!(browser.post("/api/auth/totp", json!({ "code": TOTP })).await.status, StatusCode::OK);
+        browser.csrf = browser.get("/api/auth/me").await.body["csrf"].as_str().map(Into::into);
         browser
     }
 }
@@ -118,6 +184,9 @@ impl Browser {
         }
         if let Some(csrf) = &self.csrf {
             request = request.header("x-csrf-token", csrf);
+        }
+        if let Some(told) = self.told {
+            request = request.header("cf-connecting-ip", told);
         }
         if body.is_some() {
             request = request.header(header::CONTENT_TYPE, "application/json");

@@ -1,13 +1,14 @@
-use std::net::SocketAddr;
+use std::net::IpAddr;
 
 use axum::Json;
-use axum::extract::{ConnectInfo, State};
+use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{AppendHeaders, IntoResponse};
 use pve_client::{Login, PveError, Secret};
 use serde::{Deserialize, Serialize};
 
-use crate::limiter::Attempt;
+use crate::client_ip::ClientIp;
+use crate::limiter::{Attempt, network_of};
 use crate::session::{COOKIE, CurrentUser, SessionId};
 use crate::{ApiError, AppState};
 
@@ -38,7 +39,7 @@ pub struct LoginReply {
 
 pub async fn login(
     State(state): State<AppState>,
-    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    ClientIp(ip): ClientIp,
     headers: HeaderMap,
     Json(form): Json<LoginForm>,
 ) -> Result<impl IntoResponse, ApiError> {
@@ -51,19 +52,22 @@ pub async fn login(
     }
     let account = format!("{}@{}", form.username, form.realm);
     let now = state.clock().now();
-    let attempt = state.limiter().begin(addr.ip(), &account, now).ok_or(ApiError::RATE_LIMITED)?;
+    let attempt = begin(&state, ip, &account)?;
 
     let password = Secret::new(form.password);
     let (user, realm, password) = (form.username.as_str(), form.realm.as_str(), &password);
     let result = state.call(|pve| async move { pve.login(user, realm, password).await }).await;
-    let login = settle(&state, attempt, result, &account, addr, ApiError::INVALID_LOGIN)?;
+    let login = settle(&state, attempt, result, &account, ip, ApiError::INVALID_LOGIN)?;
 
     // Um identificador novo a cada etapa impede que um cookie plantado antes do login seja usado.
     if let Some(old) = SessionId::from_headers(&headers) {
         state.sessions().remove(&old);
     }
     let (id, totp) = match login {
-        Login::Done(ticket) => (state.sessions().create(ticket, now), false),
+        Login::Done(ticket) => {
+            remember(&state, &ticket.userid, ip);
+            (state.sessions().create(ticket, false, now), false)
+        }
         Login::NeedsTfa(pending) => (state.sessions().create_pending(pending, now), true),
     };
     Ok((set_cookie(id.expose()), Json(LoginReply { totp })))
@@ -76,21 +80,79 @@ pub struct TotpForm {
 
 pub async fn totp(
     State(state): State<AppState>,
-    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    ClientIp(ip): ClientIp,
     headers: HeaderMap,
     Json(form): Json<TotpForm>,
 ) -> Result<impl IntoResponse, ApiError> {
     let now = state.clock().now();
     let id = SessionId::from_headers(&headers).ok_or(ApiError::EXPIRED)?;
     let pending = state.sessions().pending(&id, now).ok_or(ApiError::EXPIRED)?;
-    let attempt = state.limiter().begin(addr.ip(), &pending.userid, now).ok_or(ApiError::RATE_LIMITED)?;
+    let attempt = begin(&state, ip, &pending.userid)?;
 
     let (pending, code) = (&pending, form.code.trim());
     let result = state.call(|pve| async move { pve.login_totp(pending, code).await }).await;
-    let ticket = settle(&state, attempt, result, &pending.userid, addr, ApiError::INVALID_TOTP)?;
+    let ticket = settle(&state, attempt, result, &pending.userid, ip, ApiError::INVALID_TOTP)?;
     state.sessions().remove(&id);
-    let id = state.sessions().create(ticket, now);
+    remember(&state, &ticket.userid, ip);
+    let id = state.sessions().create(ticket, true, now);
     Ok((set_cookie(id.expose()), Json(LoginReply { totp: false })))
+}
+
+/// Ocupa uma vaga do limite de tentativas.
+fn begin(state: &AppState, ip: IpAddr, account: &str) -> Result<Attempt, ApiError> {
+    let known = state.db().knows_login(account, &network_of(ip))?;
+    state.limiter().begin(ip, account, known, state.clock().now()).ok_or(ApiError::RATE_LIMITED)
+}
+
+/// Guarda de onde foi a entrada. Falhar aqui não impede ninguém de entrar.
+fn remember(state: &AppState, userid: &str, ip: IpAddr) {
+    if let Err(error) = state.db().record_login(userid, &ip.to_string(), &network_of(ip)) {
+        tracing::error!(%error, "não foi possível guardar a entrada");
+    }
+}
+
+#[derive(Deserialize)]
+pub struct UnlockForm {
+    password: String,
+    code: String,
+}
+
+/// Libera as áreas sensíveis repetindo a entrada inteira: o Proxmox não confere só o código.
+pub async fn unlock(
+    State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
+    user: CurrentUser,
+    Json(form): Json<UnlockForm>,
+) -> Result<StatusCode, ApiError> {
+    let (name, realm) = user.userid.rsplit_once('@').ok_or(ApiError::INTERNAL)?;
+    let entry = state.db().audit(&user.userid, &ip.to_string(), "unlock", "")?;
+    let (password, code) = (&Secret::new(form.password), form.code.trim());
+    let result = async {
+        let attempt = begin(&state, ip, &user.userid)?;
+        let login = state.call(|pve| async move { pve.login(name, realm, password).await }).await;
+        let Login::NeedsTfa(pending) = settle(&state, attempt, login, &user.userid, ip, ApiError::INVALID_LOGIN)?
+        else {
+            return Err(ApiError::TFA_REQUIRED);
+        };
+        let (attempt, pending) = (begin(&state, ip, &user.userid)?, &pending);
+        let login = state.call(|pve| async move { pve.login_totp(pending, code).await }).await;
+        settle(&state, attempt, login, &user.userid, ip, ApiError::INVALID_TOTP)
+    }
+    .await;
+    state.db().finish_audit(entry, result.as_ref().map_or_else(|e| e.code, |_| "ok"));
+    result?;
+    user.session.unlock(state.clock().now());
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Serialize)]
+pub struct LoginEntry {
+    at: String,
+    ip: String,
+}
+
+pub async fn logins(State(state): State<AppState>, user: CurrentUser) -> Result<Json<Vec<LoginEntry>>, ApiError> {
+    Ok(Json(state.db().logins(&user.userid)?.into_iter().map(|(at, ip)| LoginEntry { at, ip }).collect()))
 }
 
 /// Registra o resultado e mantém no limite apenas as recusas de senha ou código.
@@ -99,12 +161,12 @@ fn settle<T>(
     attempt: Attempt,
     result: Result<T, PveError>,
     account: &str,
-    addr: SocketAddr,
+    ip: IpAddr,
     refused: ApiError,
 ) -> Result<T, ApiError> {
     match result {
         Err(PveError::Unauthorized) => {
-            tracing::warn!(account, ip = %addr.ip(), "login recusado");
+            tracing::warn!(account, ip = %ip, "login recusado");
             Err(refused)
         }
         Err(error) => {
@@ -113,7 +175,7 @@ fn settle<T>(
         }
         Ok(value) => {
             state.limiter().forgive(attempt);
-            tracing::info!(account, ip = %addr.ip(), "credenciais aceitas");
+            tracing::info!(account, ip = %ip, "credenciais aceitas");
             Ok(value)
         }
     }
@@ -142,6 +204,8 @@ pub struct Me {
 struct Capabilities {
     /// `Sys.Modify` em `/`: pode ver o acesso externo e a migração.
     admin: bool,
+    /// `root@pam`: pode usar o terminal, os arquivos e a rede do servidor.
+    root: bool,
 }
 
 pub async fn me(State(state): State<AppState>, user: CurrentUser) -> Result<Json<Me>, ApiError> {
@@ -150,8 +214,8 @@ pub async fn me(State(state): State<AppState>, user: CurrentUser) -> Result<Json
     Ok(Json(Me {
         language: state.db().language(&user.userid)?,
         csrf: user.session.csrf.clone(),
+        capabilities: Capabilities { admin: permissions.has("/", "Sys.Modify"), root: user.require_root().is_ok() },
         userid: user.userid,
-        capabilities: Capabilities { admin: permissions.has("/", "Sys.Modify") },
     }))
 }
 
