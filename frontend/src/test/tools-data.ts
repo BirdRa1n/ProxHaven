@@ -1,3 +1,4 @@
+import type { Updates } from '../api/updates';
 import type { DockerOverview, Entry, Folder, HostInterface, HostNet, Usage } from '../api/tools-types';
 
 const GB = 2 ** 30;
@@ -38,4 +39,15 @@ export const hostInterface = (over: Partial<HostInterface> = {}): HostInterface 
 
 export const hostNet = (over: Partial<HostNet> = {}): HostNet => ({
   revision: 'abc', interfaces: [hostInterface()], undo_at: null, trying: null, pending_elsewhere: false, ...over,
+});
+
+export const updates = (over: Partial<Updates> = {}): Updates => ({
+  current: '1.0.0',
+  releases: [
+    { version: '99.1.0', published: '2030-02-01T00:00:00Z', notes: '### Added\n\n- Light theme that follows the system.\n- **Updater** on the dashboard, with `SHA-256` checked.\n\n### Fixed\n\n- The Docker tab behind a tunnel.' },
+    { version: '99.0.0', published: '2030-01-01T00:00:00Z', notes: '### Changed\n\n- Faster start.' },
+  ],
+  installing: null,
+  failed: null,
+  ...over,
 });

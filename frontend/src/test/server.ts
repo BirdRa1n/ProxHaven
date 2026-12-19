@@ -48,4 +48,4 @@ export class FakeEvents extends EventTarget {
   }
 }
 
-export const ME = { userid: 'admin@pve', csrf: 'token', language: null, capabilities: { admin: true, root: true } };
+export const ME = { userid: 'admin@pve', csrf: 'token', language: null, capabilities: { admin: true, root: true, updates: false } };

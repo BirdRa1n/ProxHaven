@@ -155,6 +155,20 @@ panel.example.com {
 
 ## Upgrade
 
+### From the dashboard
+
+When a new version is out, the dashboard shows its release notes and asks whether to install it. Sign in as `root@pam` and choose **Update now**. The package is downloaded and verified, the panel restarts, and you sign in again. Machines, rules and tunnels keep running.
+
+If it fails, the dashboard says why. The details are in:
+
+```bash
+journalctl -u proxhaven-tools -u proxhaven-update
+```
+
+The server asks `api.github.com` for new versions when an administrator opens the dashboard, at most once an hour. To turn that off, set `check_updates = false` in `/etc/proxhaven/config.toml`.
+
+### By hand
+
 Install the new package over the old one:
 
 ```bash

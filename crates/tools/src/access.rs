@@ -16,9 +16,10 @@ pub const ROOT: &str = "root@pam";
 
 fn needs_root(op: &ToolOp) -> bool {
     match op {
-        ToolOp::HostNet { .. } => true,
+        // Instalar uma versão é rodar código novo como root.
+        ToolOp::HostNet { .. } | ToolOp::Update { .. } => true,
         ToolOp::Files { place, .. } => *place == Place::Host,
-        ToolOp::Docker { .. } | ToolOp::Usage { .. } => false,
+        ToolOp::Docker { .. } | ToolOp::Usage { .. } | ToolOp::Updates => false,
     }
 }
 

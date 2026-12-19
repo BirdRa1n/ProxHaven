@@ -29,6 +29,7 @@ systemctl restart proxhaven-web
 | `tools_socket` | path | `"/run/proxhaven-tools/tools.sock"` | Unix socket of `proxhaven-tools`. |
 | `trusted_proxies` | list of IP addresses | `[]` | Addresses your reverse proxy or tunnel connects from. Must be set together with `client_ip_header`. |
 | `client_ip_header` | header name | none | Header in which the proxy sends the visitor's address. It is read only on connections from `trusted_proxies`. |
+| `check_updates` | boolean | `true` | Look for new ProxHaven versions on GitHub when an administrator opens the dashboard. `false` also turns off installing them from the panel. |
 | `data_dir` | path | `"/var/lib/proxhaven"` | Panel database (language preferences and the audit log, no secrets) and the generated certificate. |
 
 ### Examples
@@ -97,6 +98,7 @@ The path of the file itself can be changed with the `PROXHAVEN_CONFIG` environme
 | `PROXHAVEN_SOCKET` | `/run/proxhaven-tools/tools.sock` | Socket the web service connects to. |
 | `PROXHAVEN_PVE_URL` | `https://127.0.0.1:8006` | Proxmox API, used to check each user's permission. |
 | `PROXHAVEN_PVE_CERT` | the same two files as the helper | One certificate to accept instead. For tests. |
+| `PROXHAVEN_RELEASES_URL` | the releases of this repository on `api.github.com` | List of published versions. For tests; the package itself always comes from this repository. |
 
 ## Files and directories
 
@@ -105,7 +107,7 @@ The path of the file itself can be changed with the `PROXHAVEN_CONFIG` environme
 | `/etc/proxhaven/config.toml` | `root:proxhaven` | `0640` | Panel configuration. |
 | `/var/lib/proxhaven/` | `proxhaven` | `0700` | `proxhaven.db` (preferences and audit log), generated TLS certificate, upgrade backups in `backups/<version>/`. |
 | `/var/lib/proxhaven-helper/` | `root` | `0700` | `network/` database, `network.key` master key, `backups/` from the switch. |
-| `/var/lib/proxhaven-tools/` | `root` | `0700` | Copy of the server's network files while a change waits for confirmation. |
+| `/var/lib/proxhaven-tools/` | `root` | `0700` | Copy of the server's network files while a change waits for confirmation, and the package being installed in `update/`. |
 | `/run/proxhaven-tools/` | `root` | `0711` | `tools.sock`, which only the `proxhaven` user can open. |
 | `.proxhaven-trash/` at the root of each disk | `root` | `0700` | Deleted files and the last 10 versions of each edited file, until you empty the trash. Containers have their own. |
 | `/run/proxhaven/` | `root:proxhaven` | `0750` | `helper.sock`. |

@@ -15,6 +15,7 @@ use tokio::sync::Semaphore;
 use tokio::time::timeout;
 
 use crate::run::run;
+use crate::update::{self, Updater};
 use crate::{Config, Refusal, access, docker, hostnet, usage};
 
 const READ_TIMEOUT: Duration = Duration::from_secs(5);
@@ -39,6 +40,7 @@ pub fn bind(config: &Config) -> io::Result<UnixListener> {
 pub async fn serve(listener: UnixListener, config: Config) -> io::Result<()> {
     let config = Arc::new(config);
     let pulls = docker::Pulls::default();
+    let updater = Updater::default();
     let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
     loop {
         let Ok(slot) = slots.clone().acquire_owned().await else {
@@ -52,9 +54,9 @@ pub async fn serve(listener: UnixListener, config: Config) -> io::Result<()> {
                 continue;
             }
         };
-        let (config, pulls) = (config.clone(), pulls.clone());
+        let (config, pulls, updater) = (config.clone(), pulls.clone(), updater.clone());
         tokio::spawn(async move {
-            if let Err(error) = connection(stream, &config, &pulls).await {
+            if let Err(error) = connection(stream, &config, &pulls, &updater).await {
                 tracing::debug!(%error, "conexão encerrada");
             }
             drop(slot);
@@ -62,14 +64,19 @@ pub async fn serve(listener: UnixListener, config: Config) -> io::Result<()> {
     }
 }
 
-async fn connection(mut stream: UnixStream, config: &Config, pulls: &docker::Pulls) -> io::Result<()> {
+async fn connection(
+    mut stream: UnixStream,
+    config: &Config,
+    pulls: &docker::Pulls,
+    updater: &Updater,
+) -> io::Result<()> {
     let uid = stream.peer_cred()?.uid();
     if uid != config.allowed_uid {
         tracing::warn!(uid, "conexão recusada: usuário do sistema não autorizado");
         return Ok(());
     }
     let body = timeout(READ_TIMEOUT, read_frame(&mut stream, MAX_REQUEST)).await??;
-    let (reply, content) = match handle(&body, &mut stream, config, pulls).await {
+    let (reply, content) = match handle(&body, &mut stream, config, pulls, updater).await {
         Ok(done) => done,
         Err(Refusal { code, detail }) => {
             if matches!(code, ToolCode::DockerFailed | ToolCode::NetFailed) {
@@ -99,6 +106,7 @@ async fn handle(
     stream: &mut UnixStream,
     config: &Config,
     pulls: &docker::Pulls,
+    updater: &Updater,
 ) -> Result<(ToolReply, Option<Content>), Refusal> {
     let request: ToolsRequest = serde_json::from_slice(body).map_err(|_| ToolCode::BadRequest)?;
     let user = request.auth.userid.clone();
@@ -123,6 +131,11 @@ async fn handle(
         ToolOp::HostNet { op } => {
             tracing::info!(user, ?op, "rede do servidor");
             ToolReply::HostNet(hostnet::handle(config, op).await?)
+        }
+        ToolOp::Updates => ToolReply::Updates(update::show(config, updater).await?),
+        ToolOp::Update { version } => {
+            tracing::info!(user, version, "atualização do ProxHaven");
+            ToolReply::Updates(update::start(config, updater, &version).await?)
         }
     };
     Ok((reply, None))

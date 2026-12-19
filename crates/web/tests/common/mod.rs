@@ -9,7 +9,7 @@ use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Method, Request, StatusCode, header};
-use protocol::tools::{DockerReply, ToolCode, ToolOp, ToolReply, ToolsRequest, Usage};
+use protocol::tools::{DockerReply, ToolCode, ToolOp, ToolReply, ToolsRequest, Updates, Usage};
 use protocol::{read_frame, write_frame};
 use pve_mock::{MockPve, PASSWORD, TOTP};
 use serde_json::{Value, json};
@@ -59,6 +59,12 @@ async fn fake_tools(listener: UnixListener, calls: ToolCalls) {
                 },
                 ToolOp::Docker { .. } => ToolReply::Docker(DockerReply::Done),
                 ToolOp::Usage { .. } => ToolReply::Usage(Usage { disks: Vec::new(), interfaces: Vec::new() }),
+                ToolOp::Updates | ToolOp::Update { .. } => ToolReply::Updates(Updates {
+                    current: "1.0.0".into(),
+                    releases: Vec::new(),
+                    installing: None,
+                    failed: None,
+                }),
                 ToolOp::HostNet { .. } => {
                     ToolReply::Refused { code: ToolCode::NetInvalid, detail: Some("gateway".into()) }
                 }

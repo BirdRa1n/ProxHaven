@@ -206,6 +206,8 @@ struct Capabilities {
     admin: bool,
     /// `root@pam`: pode usar o terminal, os arquivos e a rede do servidor.
     root: bool,
+    /// Pode ver as versões novas do painel.
+    updates: bool,
 }
 
 pub async fn me(State(state): State<AppState>, user: CurrentUser) -> Result<Json<Me>, ApiError> {
@@ -214,7 +216,11 @@ pub async fn me(State(state): State<AppState>, user: CurrentUser) -> Result<Json
     Ok(Json(Me {
         language: state.db().language(&user.userid)?,
         csrf: user.session.csrf.clone(),
-        capabilities: Capabilities { admin: permissions.has("/", "Sys.Modify"), root: user.require_root().is_ok() },
+        capabilities: Capabilities {
+            admin: permissions.has("/", "Sys.Modify"),
+            root: user.require_root().is_ok(),
+            updates: permissions.has("/", "Sys.Modify") && state.config().check_updates,
+        },
         userid: user.userid,
     }))
 }

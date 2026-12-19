@@ -23,6 +23,8 @@ pub struct Config {
     pub trusted_proxies: Vec<IpAddr>,
     /// Cabeçalho em que esse proxy informa o endereço do visitante, como `cf-connecting-ip`.
     pub client_ip_header: Option<String>,
+    /// Consulta as versões publicadas no GitHub quando alguém abre o painel.
+    pub check_updates: bool,
 }
 
 impl Default for Config {
@@ -38,6 +40,7 @@ impl Default for Config {
             data_dir: "/var/lib/proxhaven".into(),
             trusted_proxies: Vec::new(),
             client_ip_header: None,
+            check_updates: true,
         }
     }
 }

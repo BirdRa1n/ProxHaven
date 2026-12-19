@@ -135,7 +135,9 @@ This protects against accidents and against a bug in the panel's file screen. It
 
 **Docker.** Fixed scripts run through `pct exec`. Names and identifiers are validated and passed as arguments, never joined into a script.
 
-**Audit log.** Reading a file, every change, every Docker action and every network change are recorded with account and address. Listing folders is not.
+**Updates.** The request only names a version. The repository and the file name are fixed in the code, downloads are HTTPS only, and the package is installed only if it is newer than the running version, its SHA-256 matches the one GitHub computed when it was published, and it identifies itself as that version of ProxHaven. Only `root@pam`, with the session unlocked, can install. Release notes are shown as text, never as HTML.
+
+**Audit log.** Reading a file, every change, every Docker action, every network change and every update are recorded with account and address. Listing folders is not.
 
 ## Secrets
 
@@ -192,6 +194,7 @@ Both services use `UMask=0077`.
 ## Known limits
 
 - **A compromised web service can ride an active administrator session.** It cannot become root on its own, but while an administrator is signed in it holds that ticket and could send network requests with it. The unlock is enforced by the web service, so with the ticket of `root@pam` it could also use the server tools.
+- **Updates trust the GitHub repository.** Packages are not signed with a separate key, so someone who controls the repository or its releases could publish a malicious version. It is never installed on its own: `root@pam` has to accept it.
 - **Root on the host defeats encryption at rest.** The master key is on the same machine.
 - **Cloud firewalls are out of scope.** ProxHaven reminds you when a TCP port is not reachable but cannot open it for you.
 - **A container's own console does not need unlocking.** It goes through Proxmox with the same rights as in the official panel.

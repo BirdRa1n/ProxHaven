@@ -4,6 +4,7 @@ import { ApiError, api, handleExpired } from './api/client';
 import { LiveProvider } from './api/live';
 import { SessionContext } from './api/session';
 import type { Me } from './api/types';
+import { updating } from './api/updates';
 import { type Language, setLanguage, useT } from './i18n';
 import { Layout } from './Layout';
 import { Account } from './pages/Account';
@@ -42,10 +43,10 @@ export function App() {
   }, []);
 
   // O endereço não muda: depois de entrar, a pessoa volta para a mesma tela.
-  const expire = useCallback(
-    () => setStatus((s) => (s.kind === 'login' ? s : { kind: 'login', expired: s.kind === 'ready' })),
-    [],
-  );
+  const expire = useCallback(() => {
+    if (updating.active) updating.reload();
+    else setStatus((s) => (s.kind === 'login' ? s : { kind: 'login', expired: s.kind === 'ready' }));
+  }, []);
 
   useEffect(() => {
     handleExpired(expire);

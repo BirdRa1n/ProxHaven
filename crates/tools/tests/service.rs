@@ -3,17 +3,21 @@
 use std::fs;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use files::{FileCode, FileOp, FileReply};
 use protocol::TicketWire;
 use protocol::tools::{
-    DockerOp, DockerReply, HostNet, HostNetOp, Place, ToolCode, ToolOp, ToolReply, ToolsClient, ToolsRequest, V4, V6,
+    DockerOp, DockerReply, HostNet, HostNetOp, Place, ToolCode, ToolOp, ToolReply, ToolsClient, ToolsRequest,
+    UpdateFailure, Updates, V4, V6,
 };
 use pve_client::{Login, PveClient, Secret};
 use pve_mock::{MockPve, PASSWORD, TOTP, pem};
 use tempfile::TempDir;
-use tokio::io::AsyncReadExt;
-use tools::{Config, hostnet};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+use tools::{Config, hostnet, update};
 
 const INTERFACES: &str = "\
 auto lo
@@ -37,6 +41,10 @@ struct Fx {
 }
 
 async fn fx() -> Fx {
+    fx_with(|_| {}).await
+}
+
+async fn fx_with(change: impl FnOnce(&mut Config)) -> Fx {
     let mock = MockPve::start().await;
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().canonicalize().unwrap();
@@ -61,6 +69,8 @@ async fn fx() -> Fx {
         "ip",
         "case \"$*\" in *master*) echo '[{\"ifname\":\"veth201i0\"}]';; *route*) echo '[{\"dev\":\"vmbr0\"}]';; *) echo '[{\"ifname\":\"vmbr0\",\"flags\":[\"LOWER_UP\"],\"address\":\"02:00:00:00:00:01\",\"addr_info\":[{\"local\":\"192.0.2.10\",\"prefixlen\":24,\"scope\":\"global\"},{\"local\":\"fe80::1\",\"prefixlen\":64,\"scope\":\"link\"}],\"stats64\":{\"rx\":{\"bytes\":10},\"tx\":{\"bytes\":20}}}]';; esac",
     );
+    script("dpkg-deb", "echo proxhaven 99.0.0-1 amd64");
+    script("apt-get", &format!("[ ! -e '{}' ] || {{ echo 'E: broken' >&2; exit 100; }}", root.join("fail").display()));
     script("systemctl", "");
     script("timeout", "shift; exec \"$@\"");
     let fail = root.join("fail");
@@ -80,6 +90,9 @@ async fn fx() -> Fx {
     config.interfaces = root.join("interfaces");
     config.hosts = root.join("hosts");
     config.state_dir = root.join("state");
+    // Ninguém atende aqui: só os testes de atualização publicam versões.
+    config.releases_url = "http://127.0.0.1:9/releases".parse().unwrap();
+    change(&mut config);
     let listener = tools::bind(&config).unwrap();
     tokio::spawn(tools::serve(listener, config.clone()));
     Fx { _dir: dir, client: ToolsClient::new(config.socket.clone()), root, mock, config }
@@ -132,6 +145,54 @@ impl Fx {
     fn path(&self, name: &str) -> String {
         self.root.join(name).to_str().unwrap().to_owned()
     }
+}
+
+/// GitHub de mentira: a lista de versões em `/releases` e o pacote em qualquer outro endereço.
+async fn github(digest_of: &'static [u8], package: &'static [u8]) -> (Arc<Mutex<Vec<String>>>, String) {
+    let digest = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, digest_of);
+    let digest: String = digest.as_ref().iter().map(|b| format!("{b:02x}")).collect();
+    let list = serde_json::json!([{
+        "tag_name": "v99.0.0", "body": "### Added\n- Nothing", "published_at": "2030-01-01T00:00:00Z",
+        "assets": [{ "name": "proxhaven_99.0.0-1_amd64.deb", "digest": format!("sha256:{digest}") }],
+    }]);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let log = asked.clone();
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let mut request = vec![0; 4096];
+            let size = stream.read(&mut request).await.unwrap();
+            let path = String::from_utf8_lossy(&request[..size]).split(' ').nth(1).unwrap_or_default().to_owned();
+            let body = if path == "/releases" { list.to_string().into_bytes() } else { package.to_vec() };
+            log.lock().unwrap().push(path);
+            let head = format!("HTTP/1.1 200 OK\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", body.len());
+            stream.write_all(&[head.as_bytes(), &body].concat()).await.unwrap();
+        }
+    });
+    (asked, base)
+}
+
+fn from_github(base: String) -> impl FnOnce(&mut Config) {
+    move |config| {
+        config.releases_url = format!("{base}/releases").parse().unwrap();
+        config.downloads_url = format!("{base}/download/").parse().unwrap();
+    }
+}
+
+fn updates(reply: ToolReply) -> Updates {
+    let ToolReply::Updates(updates) = reply else { panic!("{reply:?}") };
+    updates
+}
+
+async fn eventually(mut done: impl AsyncFnMut() -> bool) {
+    for _ in 0..200 {
+        if done().await {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    panic!("não aconteceu a tempo");
 }
 
 fn refused(code: ToolCode) -> ToolReply {
@@ -350,4 +411,67 @@ async fn a_bridge_in_use_is_not_turned_off() {
     let net = fx.net(off("enp2s0", V4::Dhcp)).await.unwrap();
     assert!(!net.interfaces[2].enabled);
     assert!(fx.read("log").contains("ifdown enp2s0"));
+}
+
+#[tokio::test]
+async fn a_new_release_is_offered_checked_and_handed_to_its_own_unit() {
+    let (asked, base) = github(b"pacote", b"pacote").await;
+    let fx = fx_with(from_github(base)).await;
+    let seen = updates(fx.admin(ToolOp::Updates).await);
+    assert_eq!((seen.current.as_str(), seen.installing, seen.failed), (env!("CARGO_PKG_VERSION"), None, None));
+    let offered: Vec<_> = seen.releases.iter().map(|r| (r.version.as_str(), r.notes.as_str())).collect();
+    assert_eq!(offered, [("99.0.0", "### Added\n- Nothing")]);
+    fx.admin(ToolOp::Updates).await;
+    assert_eq!(asked.lock().unwrap().len(), 1, "a resposta fica guardada");
+
+    let viewer = fx.auth("viewer", "pve").await;
+    let update = |version: &str| ToolOp::Update { version: version.into() };
+    assert_eq!(fx.send(viewer, update("99.0.0"), b"").await.0, refused(ToolCode::Forbidden));
+    assert_eq!(fx.admin(update("99.0.0")).await, refused(ToolCode::RootOnly));
+    assert_eq!(fx.root(update("98.0.0")).await, refused(ToolCode::UpdateChanged));
+    assert_eq!(updates(fx.root(update("99.0.0")).await).installing.as_deref(), Some("99.0.0"));
+    assert_eq!(fx.root(update("99.0.0")).await, refused(ToolCode::UpdateBusy));
+    eventually(async || fx.read("log").contains("--unit=proxhaven-update")).await;
+    assert!(fx.read("log").contains("update 99.0.0"));
+    assert_eq!(asked.lock().unwrap().last().unwrap(), "/download/v99.0.0/proxhaven_99.0.0-1_amd64.deb");
+    assert_eq!(fx.read("state/update/proxhaven_99.0.0-1_amd64.deb"), "pacote");
+}
+
+#[tokio::test]
+async fn a_package_that_does_not_match_is_never_installed() {
+    let (_, base) = github(b"pacote", b"outro").await;
+    let fx = fx_with(from_github(base)).await;
+    fx.root(ToolOp::Update { version: "99.0.0".into() }).await;
+    let expected = UpdateFailure { version: "99.0.0".into(), detail: "sha256".into() };
+    eventually(async || updates(fx.admin(ToolOp::Updates).await).failed.as_ref() == Some(&expected)).await;
+    assert_eq!(updates(fx.admin(ToolOp::Updates).await).installing, None);
+    assert!(!fx.read("log").contains("systemd-run"));
+    assert!(!fx.root.join("state/update/proxhaven_99.0.0-1_amd64.deb").exists());
+}
+
+#[tokio::test]
+async fn a_refused_installation_is_shown_and_can_be_tried_again() {
+    let (_, base) = github(b"pacote", b"pacote").await;
+    let fx = fx_with(from_github(base)).await;
+    let start = || ToolOp::Update { version: "99.0.0".into() };
+    fx.root(start()).await;
+    eventually(async || fx.read("log").contains("--unit=proxhaven-update")).await;
+    fs::write(fx.root.join("fail"), "").unwrap();
+    assert_eq!(update::install(&fx.config, "99.0.0").await, Ok(false));
+    let seen = updates(fx.admin(ToolOp::Updates).await);
+    assert_eq!(seen.installing, None);
+    assert_eq!(seen.failed, Some(UpdateFailure { version: "99.0.0".into(), detail: "E: broken".into() }));
+
+    let again = updates(fx.root(start()).await);
+    assert_eq!((again.installing.as_deref(), again.failed), (Some("99.0.0"), None));
+    fs::remove_file(fx.root.join("fail")).unwrap();
+    assert_eq!(update::install(&fx.config, "99.0.0").await, Ok(true));
+}
+
+#[tokio::test]
+async fn no_update_without_github_or_during_a_network_test() {
+    let fx = fx().await;
+    assert_eq!(fx.admin(ToolOp::Updates).await, refused(ToolCode::UpdateOffline));
+    fx.change("192.0.2.20/24").await.unwrap();
+    assert_eq!(fx.root(ToolOp::Update { version: "99.0.0".into() }).await, refused(ToolCode::NetPending));
 }

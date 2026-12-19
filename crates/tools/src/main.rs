@@ -2,7 +2,7 @@ use std::time::Duration;
 use std::{env, fs, io};
 
 use files::worker::{self, Scope};
-use tools::{Config, hostnet};
+use tools::{Config, hostnet, update};
 use tracing_subscriber::EnvFilter;
 
 fn main() {
@@ -38,6 +38,10 @@ async fn run(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         if let Ok(certificate) = env::var("PROXHAVEN_PVE_CERT") {
             config.certificates = vec![certificate.into()];
         }
+        // Para os testes não dependerem do GitHub.
+        if let Ok(releases) = env::var("PROXHAVEN_RELEASES_URL") {
+            config.releases_url = releases.parse()?;
+        }
         Ok(config)
     };
     let failed = |refusal: tools::Refusal| format!("{refusal:?}");
@@ -60,7 +64,14 @@ async fn run(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
                 tracing::warn!("uma mudança de rede não confirmada foi desfeita na partida");
             }
         }
-        _ => return Err("uso: proxhaven-tools [undo ID SEGUNDOS | restore]".into()),
+        // Roda em uma unidade própria: a instalação para e reinicia este serviço.
+        [command, version] if command == "update" => {
+            if !update::install(&config(0)?, version).await.map_err(failed)? {
+                return Err("a atualização falhou".into());
+            }
+            tracing::info!(version, "ProxHaven atualizado");
+        }
+        _ => return Err("uso: proxhaven-tools [undo ID SEGUNDOS | restore | update VERSÃO]".into()),
     }
     Ok(())
 }

@@ -36,7 +36,7 @@
 |---|---|---|---|
 | **Runs as** | `proxhaven`, no capabilities | `root`, bounding set `CAP_NET_ADMIN CAP_NET_RAW` | `root`, no mount sandbox |
 | **Listens on** | HTTPS, `listen` from `config.toml` | Unix socket `/run/proxhaven/helper.sock`, user `proxhaven` only | Unix socket `/run/proxhaven-tools/tools.sock`, user `proxhaven` only |
-| **Talks to** | Browser, Proxmox API, both sockets | Proxmox API, `iptables`, `wg`, `ip`, `ssh`, Cloudflare API, `systemctl` | Proxmox API, `pct`, `lxc-info`, `ifreload`, the file system |
+| **Talks to** | Browser, Proxmox API, both sockets | Proxmox API, `iptables`, `wg`, `ip`, `ssh`, Cloudflare API, `systemctl` | Proxmox API, `pct`, `lxc-info`, `ifreload`, the file system, GitHub releases |
 | **Stores** | `proxhaven.db`: language preferences and the audit log | Network database and encrypted secrets | Copies of the network files during a change |
 | **Binary** | `/usr/bin/proxhaven-web`, interface embedded | `/usr/libexec/proxhaven-helper` | `/usr/libexec/proxhaven-tools` |
 
@@ -49,7 +49,7 @@ crates/
 ├── pve-client   Typed Proxmox VE API client: auth, guests, metrics, tasks, consoles, certificate pinning
 ├── web          proxhaven-web: Axum server, sessions, live channel, console bridge, embedded interface
 ├── helper       proxhaven-helper: socket server, operations, vault, network area, takeover
-├── tools        proxhaven-tools: files, Docker, usage and the server's own network
+├── tools        proxhaven-tools: files, Docker, usage, the server's own network and updates
 ├── files        File operations and the worker process that enters containers
 ├── protocol     Messages between web, helper and tools (length-prefixed JSON, closed enums)
 ├── network      Pure logic: rule generation and parsing, WireGuard, address following, state comparison
@@ -157,7 +157,7 @@ enum Request {
 
 ## Server tools
 
-`proxhaven-tools` answers four kinds of request: files, Docker, usage and the server's network. Like the helper, it takes one request per connection and checks the user's ticket with Proxmox. File content follows the JSON frame as raw bytes, so a large file never sits in memory.
+`proxhaven-tools` answers five kinds of request: files, Docker, usage, the server's network and updates. Like the helper, it takes one request per connection and checks the user's ticket with Proxmox. File content follows the JSON frame as raw bytes, so a large file never sits in memory.
 
 ```mermaid
 sequenceDiagram
@@ -177,6 +177,28 @@ sequenceDiagram
 - **Uploads** arrive in parts of 8 MiB, written to a hidden file beside the destination. The last part renames it, so a half-sent file never appears under its name.
 - **The trash** is a `.proxhaven-trash` folder on the same disk, so deleting is a rename. Saving a file keeps its 10 previous versions there.
 - **Docker** output comes from `docker` inside the container, through `pct exec`. Image downloads run in the background, and the page asks for their progress.
+
+### Updating ProxHaven
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant T as proxhaven-tools
+    participant G as GitHub
+    participant U as proxhaven-update (systemd unit)
+    B->>T: new versions?
+    T->>G: list of releases, kept for 1 hour
+    T-->>B: versions and release notes
+    B->>T: install this version (root@pam, unlocked)
+    T->>G: download the package
+    T->>T: compare SHA-256, package name and version
+    T->>U: start
+    U->>U: apt-get install, which restarts the services
+    B->>B: the session is gone: reload the page
+```
+
+The installation runs in a unit of its own because the package stops `proxhaven-tools` while it is replaced. A failure is kept in a file, so it survives that restart.
 
 ### Changing the server's address
 
@@ -206,7 +228,7 @@ A single-page React application, embedded in the binary and served with a strict
 - **Data:** a small typed client (`frontend/src/api`) with the same error codes as the server.
 - **Charts:** hand-written SVG, with an accessible table view for every chart.
 - **Languages:** `i18next` with `pt-BR`, `en` and `es`. A unit test fails if any key exists in one language and not the others.
-- **Design:** the "Brasa" theme, a dark interface with an ember-orange accent, tick gauges, a task terminal and layouts for desktop and phone. See [section 6 of the delivery 1 design](superpowers/specs/2026-12-17-proxhaven-delivery-1-design.md#6-interface).
+- **Design:** the "Brasa" theme, light or dark following the system, with an ember-orange accent, tick gauges, a task terminal and layouts for desktop and phone. See [section 6 of the delivery 1 design](superpowers/specs/2026-12-17-proxhaven-delivery-1-design.md#6-interface).
 
 ---
 

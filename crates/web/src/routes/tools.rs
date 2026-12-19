@@ -12,7 +12,7 @@ use files::{FileCode, FileOp, FileReply};
 use futures_util::stream;
 use protocol::TicketWire;
 use protocol::tools::{
-    DockerOp, DockerReply, HostNet, HostNetOp, Place, ToolCode, ToolOp, ToolReply, ToolsRequest, Usage,
+    DockerOp, DockerReply, HostNet, HostNetOp, Place, ToolCode, ToolOp, ToolReply, ToolsRequest, Updates, Usage,
 };
 use serde::Serialize;
 use tokio::io::AsyncReadExt;
@@ -33,7 +33,7 @@ fn refusal(code: ToolCode, detail: Option<String>) -> ApiError {
         T::File(FileCode::TooLarge) => StatusCode::PAYLOAD_TOO_LARGE,
         T::File(FileCode::NoSpace) => StatusCode::INSUFFICIENT_STORAGE,
         T::BadRequest | T::NetInvalid | T::File(FileCode::InvalidPath) => StatusCode::UNPROCESSABLE_ENTITY,
-        T::DockerFailed | T::NetFailed => StatusCode::SERVICE_UNAVAILABLE,
+        T::DockerFailed | T::NetFailed | T::UpdateOffline => StatusCode::SERVICE_UNAVAILABLE,
         T::Internal | T::File(FileCode::Failed) => StatusCode::INTERNAL_SERVER_ERROR,
         _ => StatusCode::CONFLICT,
     };
@@ -260,4 +260,39 @@ pub async fn host_network(
         ToolReply::HostNet(net) => Ok(Json(net)),
         _ => Err(ApiError::INTERNAL),
     }
+}
+
+fn updates_reply((reply, _): (ToolReply, UnixStream)) -> Result<Json<Updates>, ApiError> {
+    match reply {
+        ToolReply::Updates(updates) => Ok(Json(updates)),
+        _ => Err(ApiError::INTERNAL),
+    }
+}
+
+fn updates_on(state: &AppState) -> Result<(), ApiError> {
+    if state.config().check_updates { Ok(()) } else { Err(ApiError::NOT_FOUND) }
+}
+
+pub async fn updates(State(state): State<AppState>, user: CurrentUser) -> Result<Json<Updates>, ApiError> {
+    updates_on(&state)?;
+    updates_reply(call(&state, &user, ToolOp::Updates, b"").await?)
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UpdateForm {
+    version: String,
+}
+
+pub async fn update(
+    State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
+    Unlocked(user): Unlocked,
+    form: Result<Json<UpdateForm>, JsonRejection>,
+) -> Result<Json<Updates>, ApiError> {
+    updates_on(&state)?;
+    user.require_root()?;
+    let Json(UpdateForm { version }) = form.map_err(|_| ApiError::INVALID_REQUEST)?;
+    let (entry, op) = (version.clone(), ToolOp::Update { version });
+    updates_reply(recorded(&state, &user, ip, ("update.install", &entry), op, b"").await?)
 }

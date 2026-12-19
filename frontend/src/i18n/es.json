@@ -418,6 +418,11 @@
       "expired": "Se acabó el plazo y se restauró la configuración anterior.",
       "unsupported": "Esta interfaz usa opciones que ProxHaven no edita. Cámbiela en el panel oficial.",
       "failed": "El servidor no pudo aplicar la red. Se mantuvo la configuración anterior."
+    },
+    "update": {
+      "offline": "GitHub no respondió. Inténtalo de nuevo en unos minutos.",
+      "busy": "Ya se está instalando una actualización.",
+      "changed": "Esta ya no es la versión más nueva. Recarga la página."
     }
   },
   "protocol": {
@@ -1035,5 +1040,24 @@
     "undo": "Deshacer ahora",
     "waiting": "El servidor no responde. Si la nueva red no funciona, la anterior vuelve en 2 minutos como máximo.",
     "pending_elsewhere": "Hay un cambio de red pendiente en el panel oficial de Proxmox. Aplíquelo o descártelo allí antes de cambiar algo aquí."
+  },
+  "update": {
+    "title": "¿Actualizar ProxHaven?",
+    "available": "Versión {{version}} disponible",
+    "intro": "La versión {{current}} está instalada. Ya salió la {{version}}.",
+    "version": "Versión {{version}}",
+    "notes": "Notas de la versión",
+    "hint": "El archivo se comprueba antes de instalarlo. El panel se reinicia y vuelves a entrar. Tus máquinas no se ven afectadas.",
+    "root_only": "Para instalarla, entra como root@pam.",
+    "later": "Ahora no",
+    "now": "Actualizar ahora",
+    "installing_title": "Actualizando ProxHaven",
+    "installing": "Descargando e instalando la versión {{version}}. El panel se reinicia al final y esta página se recarga sola.",
+    "failed": "La versión {{version}} no se instaló: {{reason}}",
+    "reason": {
+      "sha256": "el archivo descargado no coincide con el publicado.",
+      "package": "el archivo descargado no es el paquete esperado.",
+      "unknown": "la instalación se detuvo. Revisa el registro de proxhaven-tools y proxhaven-update."
+    }
   }
 }

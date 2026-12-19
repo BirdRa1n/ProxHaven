@@ -418,6 +418,11 @@
       "expired": "Time ran out and the previous configuration was restored.",
       "unsupported": "This interface uses options that ProxHaven does not edit. Change it in the official panel.",
       "failed": "The server could not apply the network. The previous configuration was kept."
+    },
+    "update": {
+      "offline": "GitHub did not answer. Try again in a few minutes.",
+      "busy": "An update is already being installed.",
+      "changed": "This is no longer the newest version. Reload the page."
     }
   },
   "protocol": {
@@ -1035,5 +1040,24 @@
     "undo": "Undo now",
     "waiting": "No answer from the server. If the new network does not work, the previous one returns within 2 minutes.",
     "pending_elsewhere": "A network change is waiting in the official Proxmox panel. Apply or discard it there before changing anything here."
+  },
+  "update": {
+    "title": "Update ProxHaven?",
+    "available": "Version {{version}} available",
+    "intro": "Version {{current}} is installed. Version {{version}} is out.",
+    "version": "Version {{version}}",
+    "notes": "Release notes",
+    "hint": "The download is verified before it is installed. The panel restarts and you sign in again. Your machines are not touched.",
+    "root_only": "To install it, sign in as root@pam.",
+    "later": "Not now",
+    "now": "Update now",
+    "installing_title": "Updating ProxHaven",
+    "installing": "Downloading and installing version {{version}}. The panel restarts at the end and this page reloads on its own.",
+    "failed": "Version {{version}} was not installed: {{reason}}",
+    "reason": {
+      "sha256": "the downloaded file does not match the published one.",
+      "package": "the downloaded file is not the expected package.",
+      "unknown": "the installation stopped. Check the log of proxhaven-tools and proxhaven-update."
+    }
   }
 }

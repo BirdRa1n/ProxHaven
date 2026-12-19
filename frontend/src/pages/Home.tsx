@@ -16,6 +16,7 @@ import { COLORS } from '../ui/colors';
 import { alertKey, useAlertText } from './alerts';
 import { MachinesCard } from './Machines';
 import { TaskTerminal } from './Tasks';
+import { UpdateOffer } from './Updates';
 
 export function Home() {
   const { data } = useOverview();
@@ -57,6 +58,7 @@ function Greeting({ data }: { data: Overview }) {
         <p className="muted">{summary}</p>
       </div>
       <div className="actions">
+        <UpdateOffer />
         {data.alerts.length > 0 && (
           <a className="button primary" href="#alerts">
             <Icon name="warning" />
@@ -205,7 +207,7 @@ function Kpis({ node, guests, samples }: { node: Node; guests: GuestRow[]; sampl
   );
 }
 
-const LINE_COLORS = ['var(--accent)', 'var(--memory)', 'var(--disk)', 'var(--network)', 'var(--warn)', '#f472b6'];
+const LINE_COLORS = ['var(--accent)', 'var(--memory)', 'var(--disk)', 'var(--network)', 'var(--warn)', 'var(--extra)'];
 /** Linhas demais viram um emaranhado; ficam as mais ativas agora. */
 const MAX_LINES = 6;
 const RANGES: Range[] = ['day', 'week', 'month'];

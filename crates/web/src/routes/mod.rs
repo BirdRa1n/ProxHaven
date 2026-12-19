@@ -43,6 +43,7 @@ pub fn router(state: AppState) -> Router {
         .route("/usage/{place}", get(tools::usage))
         .route("/docker/{vmid}", post(tools::docker))
         .route("/host-network", post(tools::host_network))
+        .route("/updates", get(tools::updates).post(tools::update))
         .route("/console/{id}", get(console::connect))
         .route("/tasks/{task}", get(guests::task))
         .route("/tasks/{task}/log", get(guests::task_log));

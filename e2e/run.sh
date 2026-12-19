@@ -45,12 +45,12 @@ PROXHAVEN_USER=$(id -u) PROXHAVEN_SOCKET="$work/helper.sock" PROXHAVEN_PVE_URL="
 pids+=($!)
 wait_for test -S "$work/helper.sock"
 
-# Só os arquivos funcionam de verdade aqui; Docker e rede do servidor são respondidos pelo navegador.
+# Só os arquivos funcionam de verdade aqui; Docker, rede do servidor e versões novas são respondidos pelo navegador.
 # A pasta de fora não aceita escrita para a lixeira ficar dentro dela, e não no disco desta máquina.
 mkdir -p "$work/files/area"
 chmod 555 "$work/files"
 PROXHAVEN_USER=$(id -u) PROXHAVEN_SOCKET="$work/tools.sock" PROXHAVEN_PVE_URL="https://127.0.0.1:$pve" \
-  PROXHAVEN_PVE_CERT="$work/pve.pem" "$bin/proxhaven-tools" >"$work/tools.log" 2>&1 &
+  PROXHAVEN_PVE_CERT="$work/pve.pem" PROXHAVEN_RELEASES_URL="http://127.0.0.1:9/" "$bin/proxhaven-tools" >"$work/tools.log" 2>&1 &
 pids+=($!)
 wait_for test -S "$work/tools.sock"
 

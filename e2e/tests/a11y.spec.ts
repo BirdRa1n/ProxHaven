@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
+import { updates } from '../../frontend/src/test/tools-data';
 import { expect, login, loginRoot, test } from './base';
 import { mockNetwork, network } from './network';
 import { area, mockTools } from './tools';
@@ -12,7 +13,7 @@ async function check(page: Page, name: string) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow, `${name}: rolagem horizontal`).toBe(0);
   if (process.env.E2E_SCREENSHOTS) {
-    const project = test.info().project.name.replace(' ', '-');
+    const project = test.info().project.name.replaceAll(' ', '-');
     await page.screenshot({ path: `${process.env.E2E_SCREENSHOTS}/${name}-${project}.png`, fullPage: true });
   }
 }
@@ -61,6 +62,9 @@ test('as telas do servidor e dos containers são acessíveis', async ({ page, t 
   await visit('/server/usage', text(t('usage.disks')), 'servidor-uso');
   await visit('/server/terminal', async () => expect(page.getByText(t('console.connected'))).toBeVisible(), 'servidor-terminal');
   await visit('/account', text(t('account.logins')), 'conta');
+  await page.route('**/api/updates', (route) => route.fulfill({ json: updates() }));
+  await visit('/', async () => expect(page.getByRole('dialog', { name: t('update.title') })).toBeVisible(), 'atualizacao');
+  await page.getByRole('button', { name: t('update.later') }).click();
   await visit('/machines/pve/lxc/201/docker', text('nginx:latest'), 'docker');
   await visit('/server/interfaces', text('vmbr0'), 'servidor-interfaces');
   await page.getByRole('button', { name: t('hostnet.edit_name', { name: 'vmbr0' }) }).click();

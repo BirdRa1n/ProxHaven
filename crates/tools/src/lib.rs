@@ -1,4 +1,4 @@
-//! Serviço root do ProxHaven para arquivos, Docker e rede do servidor.
+//! Serviço root do ProxHaven para arquivos, Docker, rede do servidor e atualização do próprio painel.
 //!
 //! Fica separado do `proxhaven-helper` porque precisa entrar em containers e mexer no disco inteiro,
 //! o que a proteção do outro serviço não permite.
@@ -9,6 +9,7 @@ pub mod hostnet;
 pub mod interfaces;
 mod run;
 mod server;
+pub mod update;
 pub mod usage;
 
 use std::path::{Path, PathBuf};
@@ -36,6 +37,10 @@ pub struct Config {
     pub state_dir: PathBuf,
     /// Segundos para confirmar uma mudança de rede.
     pub undo_after: u32,
+    /// Lista de versões publicadas, na API do GitHub.
+    pub releases_url: Url,
+    /// Pasta dos arquivos publicados: `<pasta>/v1.2.3/<arquivo>`.
+    pub downloads_url: Url,
 }
 
 impl Config {
@@ -52,6 +57,8 @@ impl Config {
             hosts: "/etc/hosts".into(),
             state_dir: "/var/lib/proxhaven-tools".into(),
             undo_after: 120,
+            releases_url: fixed("https://api.github.com/repos/BirdRa1n/ProxHaven/releases"),
+            downloads_url: fixed("https://github.com/BirdRa1n/ProxHaven/releases/download/"),
         }
     }
 
@@ -61,6 +68,10 @@ impl Config {
         name.push(".new");
         Path::new(&name).exists()
     }
+}
+
+fn fixed(url: &str) -> Url {
+    Url::parse(url).expect("endereço fixo")
 }
 
 /// Recusa, com o detalhe que a interface mostra.

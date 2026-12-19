@@ -33,10 +33,26 @@ pub struct ToolsRequest {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ToolOp {
-    Files { place: Place, op: FileOp },
-    Docker { vmid: u32, op: DockerOp },
-    Usage { place: Place },
-    HostNet { op: HostNetOp },
+    Files {
+        place: Place,
+        op: FileOp,
+    },
+    Docker {
+        vmid: u32,
+        op: DockerOp,
+    },
+    Usage {
+        place: Place,
+    },
+    HostNet {
+        op: HostNetOp,
+    },
+    /// Versões novas e o andamento de uma atualização.
+    Updates,
+    /// Instala a versão mais nova, que precisa ser esta.
+    Update {
+        version: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -45,6 +61,7 @@ pub enum ToolReply {
     Docker(DockerReply),
     Usage(Usage),
     HostNet(HostNet),
+    Updates(Updates),
     Refused { code: ToolCode, detail: Option<String> },
 }
 
@@ -71,6 +88,11 @@ pub enum ToolCode {
     NetExpired,
     NetUnsupported,
     NetFailed,
+    /// O GitHub não respondeu, ou respondeu algo inesperado.
+    UpdateOffline,
+    UpdateBusy,
+    /// A versão pedida não é mais a mais nova, ou já está instalada.
+    UpdateChanged,
     Internal,
 }
 
@@ -107,6 +129,9 @@ impl ToolCode {
             Self::NetExpired => "hostnet.expired",
             Self::NetUnsupported => "hostnet.unsupported",
             Self::NetFailed => "hostnet.failed",
+            Self::UpdateOffline => "update.offline",
+            Self::UpdateBusy => "update.busy",
+            Self::UpdateChanged => "update.changed",
             Self::Internal => "internal",
         }
     }
@@ -240,6 +265,33 @@ pub struct Pull {
     pub running: bool,
     pub ok: Option<bool>,
     pub last: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Updates {
+    /// Versão instalada.
+    pub current: String,
+    /// Versões mais novas que a instalada, da mais nova para a mais antiga.
+    pub releases: Vec<Release>,
+    /// Versão sendo instalada agora.
+    pub installing: Option<String>,
+    /// Última tentativa, se ela falhou.
+    pub failed: Option<UpdateFailure>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Release {
+    pub version: String,
+    /// Notas da versão, em Markdown, como publicadas no GitHub.
+    pub notes: String,
+    /// Data de publicação, em ISO 8601.
+    pub published: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpdateFailure {
+    pub version: String,
+    pub detail: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

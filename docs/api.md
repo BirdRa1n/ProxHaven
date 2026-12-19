@@ -22,6 +22,7 @@
 - [Docker](#docker)
 - [Usage](#usage)
 - [Server network](#server-network)
+- [Updates](#updates)
 - [Network](#network)
 - [Preferences](#preferences)
 
@@ -138,11 +139,11 @@ Ends the session and clears the cookie. Needs `X-CSRF-Token`.
   "userid": "alice@pve",
   "csrf": "4f0c…",
   "language": "en",
-  "capabilities": { "admin": false, "root": false }
+  "capabilities": { "admin": false, "root": false, "updates": false }
 }
 ```
 
-`language` is `null` until the user picks one. `admin` is `true` when the account has `Sys.Modify` on `/`, and controls whether the interface shows the network area. `root` is `true` for `root@pam`.
+`language` is `null` until the user picks one. `admin` is `true` when the account has `Sys.Modify` on `/`, and controls whether the interface shows the network area. `root` is `true` for `root@pam`. `updates` is `true` for administrators, unless `check_updates` is off.
 
 ## Dashboard and live data
 
@@ -370,6 +371,29 @@ Only `root@pam`, with the session unlocked. Every operation replies with the cur
 - After `apply`, send `{ "op": "confirm" }` before `undo_at`, or the previous configuration returns. `{ "op": "undo" }` returns at once.
 - `{ "op": "show" }` only reads.
 
+## Updates
+
+Both endpoints answer `404` when `check_updates` is `false`.
+
+### `GET /api/updates`
+
+Requires `Sys.Modify` on `/`. The answer from GitHub is kept for 1 hour.
+
+```json
+{
+  "current": "1.0.0",
+  "releases": [{ "version": "1.1.0", "notes": "### Added\n\n- …", "published": "2030-01-01T00:00:00Z" }],
+  "installing": null,
+  "failed": null
+}
+```
+
+`releases` holds only versions newer than `current`, newest first, with notes in Markdown. `installing` is the version being installed. `failed` is `{ "version", "detail" }` after an attempt that did not work.
+
+### `POST /api/updates`
+
+Only `root@pam`, with the session unlocked. Body: `{ "version": "1.1.0" }`, which must be the newest one. Replies at once with the same object; poll `GET` for the progress. At the end the panel restarts and every session ends.
+
 ### Tool errors
 
 | Status | Code | Meaning |
@@ -394,6 +418,9 @@ Only `root@pam`, with the session unlocked. Every operation replies with the cur
 | `409` | `hostnet.expired` | It had already been undone when you confirmed. |
 | `409` | `hostnet.unsupported` | The interface uses something the panel does not edit. |
 | `503` | `hostnet.failed` | The system did not apply it. |
+| `503` | `update.offline` | GitHub did not answer. |
+| `409` | `update.busy` | An update is already being installed. |
+| `409` | `update.changed` | That is not the newest version. |
 
 ## Network
 

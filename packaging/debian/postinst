@@ -1,6 +1,12 @@
 #!/bin/sh
 set -e
 
+# Uma atualização que o dpkg abandonou no meio: o prerm já parou os serviços, e a versão anterior continua no lugar.
+if [ "$1" = abort-upgrade ] && [ -d /run/systemd/system ]; then
+  for service in proxhaven-helper proxhaven-tools proxhaven-web; do
+    if systemctl is-enabled --quiet "$service"; then systemctl start "$service" || true; fi
+  done
+fi
 [ "$1" = configure ] || exit 0
 previous=$2
 

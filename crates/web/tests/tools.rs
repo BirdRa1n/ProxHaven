@@ -2,7 +2,7 @@ mod common;
 
 use axum::body::{Body, to_bytes};
 use axum::http::{Method, StatusCode, header};
-use common::{Browser, Fixture, Reply, start};
+use common::{Browser, Fixture, Reply, start, start_config};
 use files::FileOp;
 use protocol::tools::{DockerOp, HostNetOp, Place, ToolOp};
 use serde_json::{Value, json};
@@ -135,4 +135,31 @@ fn file_operations_keep_their_wire_names() {
     let op: FileOp = serde_json::from_value(json!({ "op": "create_folder", "path": "/a" })).unwrap();
     assert_eq!(op, FileOp::CreateFolder { path: "/a".into() });
     assert!(serde_json::from_value::<FileOp>(json!({ "op": "list", "path": "/", "extra": 1 })).is_err());
+}
+
+#[tokio::test]
+async fn only_root_installs_an_update_and_it_is_recorded() {
+    let fx = start().await;
+    let update = json!({ "version": "1.2.3" });
+    let mut browser = fx.login("admin").await;
+    let seen = browser.get("/api/updates").await;
+    assert_eq!((seen.status, &seen.body["current"]), (StatusCode::OK, &json!("1.0.0")));
+    assert_eq!(browser.post("/api/updates", update.clone()).await.code(), "auth.locked");
+    let mut browser = fx.login_totp("totp", "pve").await;
+    assert_eq!(browser.post("/api/updates", update.clone()).await.code(), "tools.root_only");
+    let mut browser = fx.login_totp("root", "pam").await;
+    assert_eq!(browser.post("/api/updates", update).await.status, StatusCode::OK);
+    let calls = fx.tools.lock().unwrap().clone();
+    assert_eq!(calls, [ToolOp::Updates, ToolOp::Update { version: "1.2.3".into() }]);
+    assert_eq!(audit(&fx), [("update.install".into(), "1.2.3".into(), "ok".into())]);
+}
+
+#[tokio::test]
+async fn the_check_for_updates_can_be_turned_off() {
+    let fx = start_config(None, |config| config.check_updates = false).await;
+    let mut browser = fx.login_totp("root", "pam").await;
+    assert_eq!(browser.get("/api/auth/me").await.body["capabilities"]["updates"], json!(false));
+    assert_eq!(browser.get("/api/updates").await.status, StatusCode::NOT_FOUND);
+    assert_eq!(browser.post("/api/updates", json!({ "version": "1.2.3" })).await.status, StatusCode::NOT_FOUND);
+    assert_eq!(fx.tools.lock().unwrap().len(), 0);
 }
