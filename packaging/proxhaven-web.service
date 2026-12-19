@@ -1,8 +1,8 @@
 [Unit]
 Description=ProxHaven: painel web
 Documentation=https://github.com/BirdRa1n/ProxHaven
-Wants=proxhaven-helper.service network-online.target
-After=proxhaven-helper.service network-online.target tailscaled.service
+Wants=proxhaven-helper.service proxhaven-tools.service network-online.target
+After=proxhaven-helper.service proxhaven-tools.service network-online.target tailscaled.service
 # O endereço escolhido pode demorar a existir depois de ligar o servidor: insiste sem limite.
 StartLimitIntervalSec=0
 

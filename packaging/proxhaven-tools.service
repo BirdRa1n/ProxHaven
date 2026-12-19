@@ -1,0 +1,35 @@
+[Unit]
+Description=ProxHaven: arquivos, Docker e rede do servidor
+Documentation=https://github.com/BirdRa1n/ProxHaven
+After=pve-cluster.service network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/libexec/proxhaven-tools
+Environment=PROXHAVEN_USER=proxhaven
+User=root
+Group=proxhaven
+# Vale para as pastas criadas pelo gerenciador de arquivos. Socket, cópias e lixeira têm permissão própria.
+UMask=0022
+Restart=on-failure
+RestartSec=5
+
+# Só o grupo proxhaven alcança o socket.
+RuntimeDirectory=proxhaven-tools
+RuntimeDirectoryMode=0750
+# Cópias da rede enquanto uma mudança espera confirmação. Só o root lê.
+StateDirectory=proxhaven-tools
+StateDirectoryMode=0700
+
+# Este serviço precisa ver o disco inteiro e entrar nos containers, com setns e com o pct. Por isso ficam de fora:
+# - ProtectSystem, ProtectHome, PrivateTmp e as outras opções que criam um espaço de montagem próprio: a tela de
+#   arquivos mostraria um disco diferente do real;
+# - NoNewPrivileges: impede a troca para o perfil do AppArmor do container;
+# - RestrictNamespaces, ProtectControlGroups, LockPersonality, SystemCallFilter: bloqueiam a entrada no container.
+# A proteção está no próprio serviço: confere cada pedido com o Proxmox, só aceita operações conhecidas e faz cada
+# uma em um processo separado, já com os direitos do container quando o arquivo é dele.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictRealtime=yes
+
+[Install]
+WantedBy=multi-user.target

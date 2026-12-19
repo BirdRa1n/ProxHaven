@@ -8,6 +8,12 @@ fi
 # Remover o pacote mantém configuração e dados; só o purge apaga.
 if [ "$1" = purge ]; then
   rm -rf /etc/proxhaven /var/lib/proxhaven
+  # Uma mudança de rede ainda não confirmada precisa das cópias para voltar.
+  if [ -e /var/lib/proxhaven-tools/network/pending.json ]; then
+    echo "Aviso: há uma mudança de rede sem confirmação. As cópias ficaram em /var/lib/proxhaven-tools/network." >&2
+  else
+    rm -rf /var/lib/proxhaven-tools
+  fi
   # Nunca apaga /etc/wireguard nem os arquivos do WG Manager. A área de rede só sai se não houver regras dela
   # ativas: sem a chave mestra, não haveria como administrá-las nem voltar ao WG Manager pelo painel.
   helper=/var/lib/proxhaven-helper

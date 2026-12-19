@@ -76,6 +76,10 @@ jobs:
           PROXHAVEN_LAB: '1'
           # Compila como usuário e roda os testes como root.
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo -E
+      # Entrada em um container sem privilégios.
+      - run: cargo test --locked -p tools --test guest -- --ignored
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo -E
 
   shell:
     runs-on: ubuntu-latest

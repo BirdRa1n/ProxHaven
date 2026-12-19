@@ -2,8 +2,8 @@
 set -e
 
 if [ -d /run/systemd/system ]; then
-  systemctl stop proxhaven-web proxhaven-helper || true
+  systemctl stop proxhaven-web proxhaven-tools proxhaven-helper || true
   if [ "$1" = remove ]; then
-    systemctl disable proxhaven-web proxhaven-helper || true
+    systemctl disable proxhaven-web proxhaven-tools proxhaven-network-restore proxhaven-helper || true
   fi
 fi

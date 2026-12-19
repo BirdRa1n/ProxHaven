@@ -29,7 +29,7 @@ config() { cat "$root/etc/config.toml" 2>/dev/null; }
 
 new_case; setup <<<''
 check 'Enter aceita o endereço do Tailscale' '[[ $(config) == "listen = \"100.64.0.7:8787\"" ]]'
-check 'inicia os dois serviços' 'grep -q "^enable proxhaven-helper proxhaven-web$" "$root/systemctl" && grep -q "^restart proxhaven-helper proxhaven-web$" "$root/systemctl"'
+check 'inicia os serviços' 'grep -q "^enable proxhaven-network-restore proxhaven-helper proxhaven-tools proxhaven-web$" "$root/systemctl" && grep -q "^restart proxhaven-helper proxhaven-tools proxhaven-web$" "$root/systemctl"'
 
 new_case; setup <<<'1'
 check 'escolhe pelo número' '[[ $(config) == *192.0.2.10:8787* ]]'

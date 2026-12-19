@@ -61,9 +61,12 @@ maintainer-scripts = "../../packaging/debian"
 assets = [
   ["target/release/proxhaven-web", "usr/bin/", "755"],
   ["target/release/proxhaven-helper", "usr/libexec/", "755"],
+  ["target/release/proxhaven-tools", "usr/libexec/", "755"],
   ["../../packaging/proxhaven-setup", "usr/sbin/", "755"],
   ["../../packaging/proxhaven-web.service", "usr/lib/systemd/system/", "644"],
   ["../../packaging/proxhaven-helper.service", "usr/lib/systemd/system/", "644"],
+  ["../../packaging/proxhaven-tools.service", "usr/lib/systemd/system/", "644"],
+  ["../../packaging/proxhaven-network-restore.service", "usr/lib/systemd/system/", "644"],
   ["../../packaging/proxhaven-guest-task@.service", "usr/lib/systemd/system/", "644"],
   ["../../packaging/guest-tasks/proxhaven-guest-task", "usr/libexec/", "755"],
   ["../../packaging/guest-tasks/common.sh", "usr/share/proxhaven/guest-tasks/", "644"],

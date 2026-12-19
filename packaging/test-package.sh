@@ -12,8 +12,11 @@ done
 dpkg-deb -f "$deb" Recommends | grep -qw iptables-persistent
 
 apt-get install -y --no-install-recommends "$deb" curl iptables systemd
-systemd-analyze verify /usr/lib/systemd/system/proxhaven-{helper,web}.service
+systemd-analyze verify /usr/lib/systemd/system/proxhaven-{helper,tools,network-restore,web}.service
 "$(dirname "$0")/test-helper-unit.sh" /usr/lib/systemd/system/proxhaven-helper.service
+"$(dirname "$0")/test-tools-unit.sh" /usr/lib/systemd/system
+# Sem mudança pendente, a volta da rede na partida não faz nada.
+/usr/libexec/proxhaven-tools restore
 test ! -e /etc/proxhaven/config.toml
 /usr/sbin/proxhaven-setup --help >/dev/null
 # O usuário da web não pode ler o que é do root nem mudar a configuração.
@@ -49,4 +52,5 @@ test -s /opt/wg-proxy-manager/data.db
 test ! -e /var/lib/proxhaven-helper/network.key
 test ! -e /var/lib/proxhaven-helper/network
 test -d /var/lib/proxhaven-helper/backups
+test ! -e /var/lib/proxhaven-tools
 echo "pacote conferido"

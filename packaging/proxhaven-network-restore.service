@@ -1,0 +1,18 @@
+[Unit]
+Description=ProxHaven: desfaz uma mudança de rede não confirmada
+Documentation=https://github.com/BirdRa1n/ProxHaven
+DefaultDependencies=no
+# Só existe se o servidor reiniciou no meio do teste de uma mudança.
+ConditionPathExists=/var/lib/proxhaven-tools/network/pending.json
+RequiresMountsFor=/var/lib/proxhaven-tools
+After=local-fs.target
+Before=network-pre.target pvenetcommit.service networking.service shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/proxhaven-tools restore
+
+[Install]
+WantedBy=multi-user.target

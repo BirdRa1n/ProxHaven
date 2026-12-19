@@ -18,7 +18,12 @@ fi
 
 if [ -d /run/systemd/system ]; then
   systemctl daemon-reload
-  for service in proxhaven-helper proxhaven-web; do
+  # O proxhaven-tools chegou na 0.3.0: quem já usa o painel passa a tê-lo. Nas atualizações seguintes vale a
+  # escolha de quem administra, que pode tê-lo desativado.
+  if [ -n "$previous" ] && dpkg --compare-versions "$previous" lt 0.3.0 && systemctl is-enabled --quiet proxhaven-web; then
+    systemctl enable --quiet proxhaven-network-restore proxhaven-tools
+  fi
+  for service in proxhaven-helper proxhaven-tools proxhaven-web; do
     if systemctl is-enabled --quiet "$service"; then
       systemctl restart "$service" || echo "Aviso: $service não iniciou. Veja: journalctl -u $service" >&2
     fi

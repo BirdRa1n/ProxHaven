@@ -116,10 +116,10 @@ fi
 
 write_config "$listen"
 systemctl daemon-reload
-systemctl enable proxhaven-helper proxhaven-web
-systemctl restart proxhaven-helper proxhaven-web
+systemctl enable proxhaven-network-restore proxhaven-helper proxhaven-tools proxhaven-web
+systemctl restart proxhaven-helper proxhaven-tools proxhaven-web
 sleep "${PROXHAVEN_WAIT:-2}"
-for service in proxhaven-helper proxhaven-web; do
+for service in proxhaven-helper proxhaven-tools proxhaven-web; do
   systemctl is-active --quiet "$service" || fail "$service não iniciou. Veja: journalctl -u $service"
 done
 
