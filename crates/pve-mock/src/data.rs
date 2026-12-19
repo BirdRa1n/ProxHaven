@@ -37,6 +37,8 @@ pub struct MockStorage {
 pub struct MockTask {
     pub vmid: u32,
     pub action: String,
+    /// Ordem de criação, que dá o horário de início.
+    pub serial: u32,
     pub polls_left: u32,
     pub error: Option<String>,
 }

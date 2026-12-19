@@ -74,6 +74,8 @@ async fn invalid_paths_never_reach_proxmox() {
         "/api/guests/pve/lxc/x",
         "/api/nodes/a%2Fb/history",
         "/api/tasks/nada",
+        "/api/tasks/nada/log",
+        "/api/nodes/a%2Fb/tasks",
     ] {
         let reply = browser.get(path).await;
         assert_eq!(reply.status, StatusCode::NOT_FOUND, "{path}");
@@ -123,6 +125,32 @@ async fn guest_is_free_after_the_task() {
     assert_eq!(status, json!({ "running": false, "ok": true, "message": null }));
     eventually(|| audit(&fx)[0].3 == "ok").await;
     assert_eq!(power(&mut browser, "start").await.status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn recent_tasks_and_their_log() {
+    let fx = start().await;
+    let mut browser = fx.login("admin").await;
+    let task = power(&mut browser, "shutdown").await.body["task"].as_str().unwrap().to_owned();
+    let list = browser.get("/api/nodes/pve/tasks").await;
+    assert_eq!(list.status, StatusCode::OK);
+    assert_eq!((&list.body[0]["id"], &list.body[0]["type"]), (&json!(task), &json!("lxcshutdown")));
+    assert_eq!(
+        (&list.body[1]["type"], &list.body[1]["target"], &list.body[1]["ok"]),
+        (&json!("vzdump"), &json!("201"), &json!(true))
+    );
+    let backup = list.body[1]["id"].as_str().unwrap().to_owned();
+    let log = browser.get(&format!("/api/tasks/{backup}/log?start=5")).await.body;
+    assert_eq!(log, json!([{ "n": 6, "t": "INFO: Finished Backup of VM 201 (00:00:05)" }, { "n": 7, "t": "TASK OK" }]));
+    let invalid = browser.get(&format!("/api/tasks/{backup}/log?start=-1")).await;
+    assert_eq!((invalid.status, invalid.code()), (StatusCode::UNPROCESSABLE_ENTITY, "request.invalid"));
+}
+
+#[tokio::test]
+async fn viewer_sees_only_own_tasks() {
+    let fx = start().await;
+    let list = fx.login("viewer").await.get("/api/nodes/pve/tasks").await;
+    assert_eq!((list.status, list.body), (StatusCode::OK, json!([])));
 }
 
 #[tokio::test]

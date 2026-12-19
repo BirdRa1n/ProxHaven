@@ -17,4 +17,4 @@ pub use error::PveError;
 pub use guests::{Guest, GuestDetail, GuestKind, GuestRef, Node, Storage};
 pub use http::PveClient;
 pub use metrics::Sample;
-pub use tasks::{InvalidUpid, PowerAction, TaskStatus, Upid};
+pub use tasks::{InvalidUpid, LogLine, PowerAction, TaskEntry, TaskStatus, Upid};

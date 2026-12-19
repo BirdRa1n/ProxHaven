@@ -1,10 +1,13 @@
 use std::net::SocketAddr;
 
 use axum::Json;
-use axum::extract::rejection::JsonRejection;
-use axum::extract::{ConnectInfo, FromRequestParts, Path, State};
+use axum::extract::rejection::{JsonRejection, QueryRejection};
+use axum::extract::{ConnectInfo, FromRequestParts, Path, Query, State};
 use axum::http::request::Parts;
-use pve_client::{Guest, GuestDetail, GuestKind, GuestRef, PowerAction, PveError, Sample, Storage, TaskStatus, Upid};
+use pve_client::{
+    Guest, GuestDetail, GuestKind, GuestRef, LogLine, PowerAction, PveError, Sample, Storage, TaskEntry, TaskStatus,
+    Upid,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{ApiError, AppState, CurrentUser, tasks};
@@ -114,4 +117,37 @@ pub async fn task(
     let task: &Upid = &task.parse().map_err(|_| ApiError::NOT_FOUND)?;
     let ticket = &user.ticket(&state).await?;
     Ok(Json(state.call(|pve| async move { pve.task_status(ticket, task).await }).await?))
+}
+
+/// Quantas tarefas recentes o painel mostra por nó.
+const TASK_LIMIT: u32 = 30;
+/// Linhas do registro por leitura. Uma cópia de segurança grande passa disso: o painel lê em partes.
+const LOG_LIMIT: u32 = 500;
+
+pub async fn node_tasks(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Path(node): Path<String>,
+) -> Result<Json<Vec<TaskEntry>>, ApiError> {
+    check_node(&node)?;
+    let (ticket, node) = (&user.ticket(&state).await?, node.as_str());
+    Ok(Json(state.call(|pve| async move { pve.node_tasks(ticket, node, TASK_LIMIT).await }).await?))
+}
+
+#[derive(Deserialize)]
+pub struct LogQuery {
+    #[serde(default)]
+    start: u32,
+}
+
+pub async fn task_log(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Path(task): Path<String>,
+    query: Result<Query<LogQuery>, QueryRejection>,
+) -> Result<Json<Vec<LogLine>>, ApiError> {
+    let task: &Upid = &task.parse().map_err(|_| ApiError::NOT_FOUND)?;
+    let Query(LogQuery { start }) = query.map_err(|_| ApiError::INVALID_REQUEST)?;
+    let ticket = &user.ticket(&state).await?;
+    Ok(Json(state.call(|pve| async move { pve.task_log(ticket, task, start, LOG_LIMIT).await }).await?))
 }

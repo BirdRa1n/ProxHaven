@@ -131,6 +131,51 @@ async fn failed_task_keeps_the_message() {
     assert_eq!((status.ok, status.message.as_deref()), (Some(false), Some("CT is locked (backup)")));
 }
 
+#[tokio::test]
+async fn tasks_are_listed_newest_first() {
+    let (mock, client, ticket) = connect("admin").await;
+    mock.state().task_polls = 0;
+    mock.state().task_error = Some("CT is locked (backup)".into());
+    let task = client.power(&ticket, &guest(GuestKind::Lxc, 201), PowerAction::Stop).await.unwrap();
+    let tasks = client.node_tasks(&ticket, "pve", 30).await.unwrap();
+    assert_eq!(tasks.len(), 2);
+    assert_eq!(tasks[0].id, task);
+    assert_eq!(
+        (tasks[0].running, tasks[0].ok, tasks[0].message.as_deref()),
+        (false, Some(false), Some("CT is locked (backup)"))
+    );
+    let backup = &tasks[1];
+    assert_eq!(
+        (backup.kind.as_str(), backup.target.as_deref(), backup.user.as_str()),
+        ("vzdump", Some("201"), "admin@pve")
+    );
+    assert_eq!((backup.running, backup.ok, backup.end.map(|end| end - backup.start)), (false, Some(true), Some(5)));
+}
+
+#[tokio::test]
+async fn running_task_has_no_result() {
+    let (_mock, client, ticket) = connect("admin").await;
+    client.power(&ticket, &guest(GuestKind::Lxc, 201), PowerAction::Shutdown).await.unwrap();
+    let tasks = client.node_tasks(&ticket, "pve", 30).await.unwrap();
+    assert_eq!((tasks[0].running, tasks[0].ok, tasks[0].end), (true, None, None));
+}
+
+#[tokio::test]
+async fn viewer_sees_only_own_tasks() {
+    let (_mock, client, ticket) = connect("viewer").await;
+    assert!(client.node_tasks(&ticket, "pve", 30).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn task_log_is_read_in_parts() {
+    let (_mock, client, ticket) = connect("admin").await;
+    let backup = client.node_tasks(&ticket, "pve", 30).await.unwrap().remove(0).id;
+    let log = client.task_log(&ticket, &backup, 0, 500).await.unwrap();
+    assert_eq!((log.len(), log[0].n, log.last().unwrap().t.as_str()), (7, 1, "TASK OK"));
+    let rest = client.task_log(&ticket, &backup, 5, 500).await.unwrap();
+    assert_eq!(rest.iter().map(|l| l.n).collect::<Vec<_>>(), [6, 7]);
+}
+
 #[test]
 fn upid_is_validated() {
     let upid: Upid = "UPID:pve:00000001:0000AAAA:67000000:vzstart:201:admin@pve:".parse().unwrap();

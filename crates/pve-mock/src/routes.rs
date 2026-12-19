@@ -26,7 +26,9 @@ pub fn router(state: Shared) -> Router {
         .route("/access/permissions", get(permissions))
         .route("/cluster/resources", get(resources))
         .route("/nodes/{node}/rrddata", get(|| async { data(history(true, true)) }))
+        .route("/nodes/{node}/tasks", get(tasks))
         .route("/nodes/{node}/tasks/{upid}/status", get(task_status))
+        .route("/nodes/{node}/tasks/{upid}/log", get(task_log))
         .route("/nodes/{node}/{kind}/{vmid}/config", get(config))
         .route("/nodes/{node}/{kind}/{vmid}/rrddata", get(guest_history))
         .route("/nodes/{node}/lxc/{vmid}/interfaces", get(interfaces))
@@ -258,9 +260,99 @@ async fn power(
     }
     let serial = state.next();
     let upid = format!("UPID:pve:{serial:08X}:0000AAAA:67000000:{kind}{action}:{vmid}:{}:", user.0);
-    let task = MockTask { vmid, action, polls_left: state.task_polls, error: state.task_error.clone() };
+    let task = MockTask { vmid, action, serial, polls_left: state.task_polls, error: state.task_error.clone() };
     state.tasks.insert(upid.clone(), task);
     data(json!(upid))
+}
+
+/// Cópia de segurança antiga, já concluída, para a lista não começar vazia.
+pub const BACKUP_UPID: &str = "UPID:pve:00001A2B:0000BBBB:66FF0000:vzdump:201:admin@pve:";
+const BACKUP_START: i64 = 1_765_000_000;
+/// Horário das tarefas criadas no simulador: uma por segundo, depois da cópia de segurança.
+const TASK_EPOCH: i64 = 1_766_000_000;
+
+fn backup_log() -> Vec<String> {
+    vec![
+        "INFO: starting new backup job: vzdump 201 --storage dados --mode snapshot".into(),
+        "INFO: Starting Backup of VM 201 (lxc)".into(),
+        "INFO: CT Name: web-demo".into(),
+        "INFO: creating vzdump archive 'vzdump-lxc-201.tar.zst'".into(),
+        "INFO: Total bytes written: 1073741824 (1.0GiB, 210MiB/s)".into(),
+        "INFO: Finished Backup of VM 201 (00:00:05)".into(),
+        "TASK OK".into(),
+    ]
+}
+
+async fn tasks(Extract(state): Extract<Shared>, Extension(user): Extension<User>) -> Response {
+    let state = state.lock().unwrap();
+    // Sem Sys.Audit, o Proxmox mostra só as tarefas da própria pessoa.
+    let visible = |owner: &str| user.0 != "viewer@pve" || owner == user.0;
+    let mut out = Vec::new();
+    if visible("admin@pve") {
+        out.push(json!({
+            "upid": BACKUP_UPID, "node": "pve", "type": "vzdump", "id": "201", "user": "admin@pve",
+            "starttime": BACKUP_START, "endtime": BACKUP_START + 5, "status": "OK",
+        }));
+    }
+    for (upid, task) in &state.tasks {
+        let owner = upid.split(':').nth(7).unwrap_or_default();
+        if !visible(owner) {
+            continue;
+        }
+        let kind = upid.split(':').nth(5).unwrap_or_default();
+        let mut row = json!({
+            "upid": upid, "node": "pve", "type": kind, "id": task.vmid.to_string(), "user": owner,
+            "starttime": TASK_EPOCH + i64::from(task.serial),
+        });
+        if task.polls_left == 0 {
+            row["endtime"] = json!(TASK_EPOCH + i64::from(task.serial) + 2);
+            row["status"] = json!(task.error.clone().unwrap_or("OK".into()));
+        }
+        out.push(row);
+    }
+    data(json!(out))
+}
+
+#[derive(serde::Deserialize)]
+struct LogQuery {
+    #[serde(default)]
+    start: usize,
+    #[serde(default = "default_log_limit")]
+    limit: usize,
+}
+
+fn default_log_limit() -> usize {
+    50
+}
+
+async fn task_log(
+    Extract(state): Extract<Shared>,
+    Path((_, upid)): Path<(String, String)>,
+    Query(query): Query<LogQuery>,
+) -> Response {
+    let state = state.lock().unwrap();
+    let lines = if upid == BACKUP_UPID {
+        backup_log()
+    } else if let Some(task) = state.tasks.get(&upid) {
+        let mut lines = vec![format!("{} {}: starting", task.action, task.vmid)];
+        if task.polls_left == 0 {
+            lines.push(match &task.error {
+                Some(error) => format!("TASK ERROR: {error}"),
+                None => "TASK OK".into(),
+            });
+        }
+        lines
+    } else {
+        return fail(500, "no such task");
+    };
+    let out: Vec<Value> = lines
+        .into_iter()
+        .enumerate()
+        .skip(query.start)
+        .take(query.limit)
+        .map(|(i, t)| json!({ "n": i + 1, "t": t }))
+        .collect();
+    data(json!(out))
 }
 
 async fn task_status(Extract(state): Extract<Shared>, Path((_, upid)): Path<(String, String)>) -> Response {
