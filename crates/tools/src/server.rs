@@ -76,7 +76,10 @@ async fn connection(mut stream: UnixStream, config: &Config, pulls: &docker::Pul
     if let Some(mut content) = content {
         copy(&mut content.stdout, &mut stream).await?;
     }
-    stream.shutdown().await
+    stream.shutdown().await?;
+    // No Linux, fechar com conteúdo não lido faz a outra ponta receber um erro no lugar do fim da resposta.
+    timeout(IDLE, tokio::io::copy(&mut stream, &mut tokio::io::sink())).await??;
+    Ok(())
 }
 
 /// Conteúdo de um download. O processo morre se esta ponta for largada.
