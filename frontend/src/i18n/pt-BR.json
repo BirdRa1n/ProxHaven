@@ -22,7 +22,10 @@
     "machines": "Máquinas",
     "language": "Idioma",
     "logout": "Sair",
-    "network": "Rede"
+    "network": "Rede",
+    "section": "Principal",
+    "live": "Ao vivo",
+    "stale": "Sem resposta do Proxmox"
   },
   "login": {
     "title": "Entrar no ProxHaven",
@@ -79,7 +82,20 @@
     "access": "Acesso",
     "external": "Acesso externo",
     "no_machines": "Sua conta não tem acesso a nenhuma máquina.",
-    "stale": "O Proxmox não está respondendo. Dados de {{time}}; tentando de novo."
+    "stale": "O Proxmox não está respondendo. Dados de {{time}}; tentando de novo.",
+    "greeting": {
+      "morning": "Bom dia",
+      "afternoon": "Boa tarde",
+      "evening": "Boa noite"
+    },
+    "usage": "Uso do servidor",
+    "of_total": "de {{total}}",
+    "vs_day": "{{delta}} vs. média 24 h",
+    "peak": "Pico em 24 h: {{value}}",
+    "machines_on": "Máquinas ligadas",
+    "cpu_by_machine": "Processador por máquina",
+    "last_day": "Últimas 24 h",
+    "no_running": "Nenhuma máquina ligada agora."
   },
   "alert": {
     "disk_high": "{{name}} quase sem disco",
@@ -170,6 +186,32 @@
       "shutdown": "Não foi possível desligar",
       "reboot": "Não foi possível reiniciar",
       "stop": "Não foi possível forçar a parada"
+    }
+  },
+  "task": {
+    "title": "Tarefas",
+    "list": "Tarefas recentes",
+    "log": "Registro: {{what}}",
+    "empty": "Nenhuma tarefa recente.",
+    "failed_load": "Não foi possível ler as tarefas.",
+    "running": "rodando",
+    "ok": "ok",
+    "failed": "falhou",
+    "kind": {
+      "backup": "Cópia de segurança",
+      "start": "Ligar",
+      "shutdown": "Desligar",
+      "stop": "Forçar parada",
+      "reboot": "Reiniciar",
+      "migrate": "Migrar",
+      "clone": "Clonar",
+      "create": "Criar",
+      "destroy": "Apagar",
+      "snapshot": "Instantâneo",
+      "console": "Console",
+      "update": "Atualizar pacotes",
+      "startall": "Ligar todas",
+      "stopall": "Desligar todas"
     }
   },
   "console": {

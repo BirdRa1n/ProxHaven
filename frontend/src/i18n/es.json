@@ -22,7 +22,10 @@
     "machines": "Máquinas",
     "language": "Idioma",
     "logout": "Salir",
-    "network": "Red"
+    "network": "Red",
+    "section": "Principal",
+    "live": "En vivo",
+    "stale": "Proxmox no responde"
   },
   "login": {
     "title": "Entrar en ProxHaven",
@@ -79,7 +82,20 @@
     "access": "Acceso",
     "external": "Acceso externo",
     "no_machines": "Tu cuenta no tiene acceso a ninguna máquina.",
-    "stale": "Proxmox no responde. Datos de las {{time}}; reintentando."
+    "stale": "Proxmox no responde. Datos de las {{time}}; reintentando.",
+    "greeting": {
+      "morning": "Buenos días",
+      "afternoon": "Buenas tardes",
+      "evening": "Buenas noches"
+    },
+    "usage": "Uso del servidor",
+    "of_total": "de {{total}}",
+    "vs_day": "{{delta}} vs. promedio 24 h",
+    "peak": "Pico en 24 h: {{value}}",
+    "machines_on": "Máquinas encendidas",
+    "cpu_by_machine": "Procesador por máquina",
+    "last_day": "Últimas 24 h",
+    "no_running": "Ninguna máquina encendida ahora."
   },
   "alert": {
     "disk_high": "{{name}} casi sin disco",
@@ -170,6 +186,32 @@
       "shutdown": "No se pudo apagar",
       "reboot": "No se pudo reiniciar",
       "stop": "No se pudo forzar el apagado"
+    }
+  },
+  "task": {
+    "title": "Tareas",
+    "list": "Tareas recientes",
+    "log": "Registro: {{what}}",
+    "empty": "No hay tareas recientes.",
+    "failed_load": "No se pudieron leer las tareas.",
+    "running": "en curso",
+    "ok": "ok",
+    "failed": "falló",
+    "kind": {
+      "backup": "Copia de seguridad",
+      "start": "Encender",
+      "shutdown": "Apagar",
+      "stop": "Forzar parada",
+      "reboot": "Reiniciar",
+      "migrate": "Migrar",
+      "clone": "Clonar",
+      "create": "Crear",
+      "destroy": "Eliminar",
+      "snapshot": "Instantánea",
+      "console": "Consola",
+      "update": "Actualizar paquetes",
+      "startall": "Encender todas",
+      "stopall": "Apagar todas"
     }
   },
   "console": {

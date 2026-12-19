@@ -13,74 +13,105 @@ const ICONS = {
   network: 'M12 3v6M5 21v-5h14v5M12 9v7M9 3h6v6H9zM3 21h4M17 21h4',
 };
 
-function Item({ to, icon, children }: { to: string; icon: keyof typeof ICONS; children: ReactNode }) {
+function Item({ to, icon, count, children }: { to: string; icon: keyof typeof ICONS; count?: string; children: ReactNode }) {
   return (
     <NavLink to={to} end={to === '/'} className="nav-item">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d={ICONS[icon]} />
       </svg>
       {children}
+      {count && (
+        <span className="count" aria-hidden="true">
+          {count}
+        </span>
+      )}
     </NavLink>
   );
 }
+
+/** Duas letras do nome da conta, sem o domínio: `root@pam` vira `RO`. */
+const initials = (userid: string) => userid.split('@')[0]!.slice(0, 2);
 
 export function Layout() {
   const t = useT();
   const { me, changeLanguage, logout } = useSession();
   const { data, staleSince } = useOverview();
   const inMachines = useMatch('/machines/*');
+  const running = data?.guests.filter((g) => g.running).length ?? 0;
+  const node = data?.nodes.length === 1 ? data.nodes[0] : null;
   return (
     <div className="app">
       <a className="skip" href="#content">
         {t('app.skip')}
       </a>
-      <div className="sidebar">
-        <Link to="/" className="brand">
-          <Logo />
-          <span>ProxHaven</span>
-        </Link>
-        <nav aria-label={t('nav.label')}>
-          <Item to="/" icon="home">
-            {t('nav.home')}
-          </Item>
-          <Item to="/machines" icon="machines">
-            {t('nav.machines')}
-          </Item>
-          {data && data.guests.length > 0 && (
-            <ul className={`nav-guests ${inMachines ? 'open' : ''}`}>
-              {data.guests.map((g) => (
-                <li key={guestPath(g)}>
-                  <NavLink to={`/machines/${guestPath(g)}`}>
-                    <span className={`dot ${g.running ? 'on' : ''}`} aria-hidden="true" />
-                    <span className="ellipsis">{g.name}</span>
-                    <span className="sr-only">{t(g.running ? 'guest.running' : 'guest.stopped')}</span>
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          )}
-          {me.capabilities.admin && (
-            <Item to="/network" icon="network">
-              {t('nav.network')}
+      <div className="shell">
+        <div className="sidebar">
+          <Link to="/" className="brand">
+            <Logo />
+            <span>ProxHaven</span>
+          </Link>
+          <p className="nav-section" aria-hidden="true">
+            {t('nav.section')}
+          </p>
+          <nav aria-label={t('nav.label')}>
+            <Item to="/" icon="home">
+              {t('nav.home')}
             </Item>
-          )}
-        </nav>
-        <div className="sidebar-foot">
-          <LanguagePicker onChange={changeLanguage} />
-          <div className="account">
-            <span className="ellipsis strong">{me.userid}</span>
-            <Button onClick={logout}>{t('nav.logout')}</Button>
+            <Item to="/machines" icon="machines" count={data && data.guests.length > 0 ? `${running}/${data.guests.length}` : undefined}>
+              {t('nav.machines')}
+            </Item>
+            {data && data.guests.length > 0 && (
+              <ul className={`nav-guests ${inMachines ? 'open' : ''}`}>
+                {data.guests.map((g) => (
+                  <li key={guestPath(g)}>
+                    <NavLink to={`/machines/${guestPath(g)}`}>
+                      <span className={`dot ${g.running ? 'on' : ''}`} aria-hidden="true" />
+                      <span className="ellipsis">{g.name}</span>
+                      <span className="sr-only">{t(g.running ? 'guest.running' : 'guest.stopped')}</span>
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {me.capabilities.admin && (
+              <Item to="/network" icon="network">
+                {t('nav.network')}
+              </Item>
+            )}
+          </nav>
+          <div className="sidebar-foot">
+            <div className="account">
+              <span className="avatar" aria-hidden="true">
+                {initials(me.userid)}
+              </span>
+              <span className="ellipsis strong" style={{ flex: 1 }}>
+                {me.userid}
+              </span>
+              <Button onClick={logout}>{t('nav.logout')}</Button>
+            </div>
           </div>
         </div>
+        <div className="main-col">
+          <div className="topbar">
+            <p className="where">
+              <span className={`dot ${staleSince == null && data ? 'live' : ''}`} aria-hidden="true" />
+              <span className="ellipsis">
+                {staleSince == null ? t('nav.live') : t('nav.stale')}
+                {node && ` · ${node.name} · Proxmox VE ${node.version}`}
+              </span>
+            </p>
+            <LanguagePicker onChange={changeLanguage} />
+          </div>
+          <main id="content" tabIndex={-1}>
+            {staleSince != null && (
+              <p className="notice warn" role="status">
+                {t('home.stale', { time: fmt.time(staleSince) })}
+              </p>
+            )}
+            <Outlet />
+          </main>
+        </div>
       </div>
-      <main id="content" tabIndex={-1}>
-        {staleSince != null && (
-          <p className="notice warn" role="status">
-            {t('home.stale', { time: fmt.time(staleSince) })}
-          </p>
-        )}
-        <Outlet />
-      </main>
     </div>
   );
 }

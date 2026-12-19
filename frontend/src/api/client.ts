@@ -6,7 +6,9 @@ import type {
   Me,
   PowerAction,
   Realm,
+  LogLine,
   Sample,
+  TaskEntry,
   TaskStatus,
 } from './types';
 
@@ -82,6 +84,10 @@ export const api = {
   power: (g: GuestRef, action: PowerAction) =>
     request<{ task: string }>('POST', `/guests/${guestPath(g)}/power`, { body: { action } }),
   task: (id: string) => request<TaskStatus>('GET', `/tasks/${encodeURIComponent(id)}`, { background: true }),
+  nodeTasks: (node: string) => request<TaskEntry[]>('GET', `/nodes/${encodeURIComponent(node)}/tasks`, { background: true }),
+  /** Linhas a partir de `start`, que conta de zero. */
+  taskLog: (id: string, start: number) =>
+    request<LogLine[]>('GET', `/tasks/${encodeURIComponent(id)}/log?start=${start}`, { background: true }),
   console: (g: GuestRef) => request<ConsoleGrant>('POST', `/guests/${guestPath(g)}/console`),
   network: (options?: Options) => request<NetworkView>('GET', '/network', options),
   /** Leituras automáticas, como acompanhar uma tarefa, passam `background` para não estender a sessão. */

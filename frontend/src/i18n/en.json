@@ -22,7 +22,10 @@
     "machines": "Machines",
     "language": "Language",
     "logout": "Sign out",
-    "network": "Network"
+    "network": "Network",
+    "section": "Main",
+    "live": "Live",
+    "stale": "Proxmox not responding"
   },
   "login": {
     "title": "Sign in to ProxHaven",
@@ -79,7 +82,20 @@
     "access": "Access",
     "external": "External access",
     "no_machines": "Your account has no access to any machine.",
-    "stale": "Proxmox is not responding. Data from {{time}}; retrying."
+    "stale": "Proxmox is not responding. Data from {{time}}; retrying.",
+    "greeting": {
+      "morning": "Good morning",
+      "afternoon": "Good afternoon",
+      "evening": "Good evening"
+    },
+    "usage": "Server usage",
+    "of_total": "of {{total}}",
+    "vs_day": "{{delta}} vs. 24 h average",
+    "peak": "24 h peak: {{value}}",
+    "machines_on": "Machines running",
+    "cpu_by_machine": "Processor by machine",
+    "last_day": "Last 24 h",
+    "no_running": "No machine is running right now."
   },
   "alert": {
     "disk_high": "{{name}} is low on disk",
@@ -170,6 +186,32 @@
       "shutdown": "Could not shut down",
       "reboot": "Could not restart",
       "stop": "Could not force stop"
+    }
+  },
+  "task": {
+    "title": "Tasks",
+    "list": "Recent tasks",
+    "log": "Log: {{what}}",
+    "empty": "No recent tasks.",
+    "failed_load": "Could not read the tasks.",
+    "running": "running",
+    "ok": "ok",
+    "failed": "failed",
+    "kind": {
+      "backup": "Backup",
+      "start": "Start",
+      "shutdown": "Shut down",
+      "stop": "Force stop",
+      "reboot": "Reboot",
+      "migrate": "Migrate",
+      "clone": "Clone",
+      "create": "Create",
+      "destroy": "Delete",
+      "snapshot": "Snapshot",
+      "console": "Console",
+      "update": "Update packages",
+      "startall": "Start all",
+      "stopall": "Stop all"
     }
   },
   "console": {

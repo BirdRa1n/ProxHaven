@@ -132,3 +132,25 @@ export interface Realm {
   comment: string | null;
   default: boolean;
 }
+
+/** Tarefa recente de um nó, como o Proxmox a lista. */
+export interface TaskEntry {
+  id: string;
+  /** Tipo do Proxmox, como `vzdump` ou `qmstart`. */
+  type: string;
+  /** Em geral o número da máquina. */
+  target: string | null;
+  user: string;
+  /** Segundos. */
+  start: number;
+  end: number | null;
+  running: boolean;
+  ok: boolean | null;
+  message: string | null;
+}
+
+/** Linha do registro de uma tarefa; `n` conta a partir de 1. */
+export interface LogLine {
+  n: number;
+  t: string;
+}
