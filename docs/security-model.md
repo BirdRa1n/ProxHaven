@@ -17,6 +17,7 @@
 - [Sessions](#sessions)
 - [Permissions](#permissions)
 - [The root helper](#the-root-helper)
+- [Server tools](#server-tools)
 - [Secrets](#secrets)
 - [Browser and transport](#browser-and-transport)
 - [Proxmox certificate](#proxmox-certificate)
@@ -33,6 +34,7 @@
 | WireGuard private keys | Helper database (encrypted) and `/etc/wireguard` (`0600`) | Impersonate a tunnel end. |
 | Cloudflare API tokens | Helper database, encrypted | Change DNS and tunnels of your zones. |
 | Master key | `/var/lib/proxhaven-helper/network.key`, root only | Decrypts all of the above. |
+| Files, terminal and network of the server | The host itself | Whoever controls them controls everything else in this table. |
 | Firewall rules | Host and VPS kernels | Decide what is exposed to the internet. |
 
 ## Trust boundaries
@@ -46,6 +48,7 @@ flowchart LR
     subgraph Host["Proxmox VE host"]
       W["proxhaven-web<br/>no privileges"]
       H["proxhaven-helper<br/>root, CAP_NET_ADMIN"]
+      T["proxhaven-tools<br/>root, enters containers"]
       P["Proxmox API"]
     end
     subgraph Remote
@@ -56,20 +59,28 @@ flowchart LR
     W -- "user's ticket" --> P
     W -- "Unix socket, typed requests" --> H
     H -- "Sys.Modify check" --> P
+    W -- "Unix socket, typed requests" --> T
+    T -- "account and permission check" --> P
     H -- "SSH, pinned host key" --> V
     H -- "HTTPS, token" --> C
     I -. "forwarded ports only" .-> V
 ```
 
 1. **Browser → web.** Anyone who can reach the port. Nothing is trusted until Proxmox accepts the credentials.
-2. **Web → helper.** The web service is treated as potentially compromised. The helper accepts only typed requests and checks administrator rights with Proxmox itself.
-3. **Helper → VPS and Cloudflare.** Remote systems are authenticated (pinned SSH host key, TLS) and touched only through ProxHaven's own chains and the routes you change.
+2. **Web → helper and tools.** The web service is treated as potentially compromised. Both root services accept only typed requests and check rights with Proxmox themselves.
+3. **Tools → containers.** A container is treated as hostile. Work on its files happens inside it, with its own rights.
+4. **Helper → VPS and Cloudflare.** Remote systems are authenticated (pinned SSH host key, TLS) and touched only through ProxHaven's own chains and the routes you change.
 
 ## Threats and protections
 
 | Threat | Protection |
 |---|---|
-| Password guessing | Proxmox validates every attempt. 8 failures in 10 minutes lock the address and the account. |
+| Password guessing | Proxmox validates every attempt. 8 failures in 10 minutes lock the address (the /64 in IPv6). |
+| Locking the owner out on purpose | The account-wide limit (60 failures) does not apply to addresses that signed in to that account in the last 30 days. |
+| A forged visitor address | The address header is read only on connections from `trusted_proxies`. |
+| A stolen password or session reaching the server | Terminal, files, server network and Docker changes need the password and a second-factor code again, and lock 15 minutes after the last use. |
+| A container reaching the server through a file name | The worker enters the container before touching any path, so links resolve inside it. Privileged containers are refused. |
+| A network change that cuts the server off | The previous files come back after 2 minutes without confirmation, even if the panel stops or the server restarts. |
 | Stolen session cookie | `HttpOnly`, `Secure`, `SameSite=Strict`, `__Host-` prefix. 1-hour idle timeout, 8-hour maximum. |
 | Cross-site request forgery | `X-CSRF-Token` header on every non-`GET` request, compared in constant time. WebSockets check `Origin`. |
 | Cross-site scripting | No inline scripts allowed by the CSP. React escapes output. No third-party resources. |
@@ -93,6 +104,7 @@ flowchart LR
 
 - Proxmox decides what each user may see and do. ProxHaven has no permission model of its own and no "superuser" account.
 - The network area requires `Sys.Modify` on `/`, checked by the helper on **every** request, including reads.
+- The server's terminal, files and network interfaces are for `root@pam` only. Files, Docker and usage of containers need `Sys.Modify` on `/`. `proxhaven-tools` checks both on every request.
 - Task lists and task logs are filtered by Proxmox according to the account.
 
 ## The root helper
@@ -104,6 +116,26 @@ The helper is, by necessity, as powerful as root: it edits firewall rules and ho
 - Network requests carry the user's ticket, and the helper verifies `Sys.Modify` on `/` with Proxmox before acting.
 - On its own, without a user, the helper only reads state and updates the address of rules that were already authorized.
 - Every change is written to the audit log: who, when, what. Never the value of a secret.
+
+## Server tools
+
+`proxhaven-tools` is a third service, separate from the helper so that the helper can keep its sandbox. It runs as root without a mount sandbox, because it has to show the real disk and enter containers.
+
+**Unlocking.** A session starts locked, unless you signed in with a TOTP code. Unlocking repeats the sign-in with Proxmox, password and code, because Proxmox has no call that checks only the code. An account without a second factor cannot unlock. The web service enforces the lock; reading Docker and usage does not need it.
+
+**Requests.** The socket accepts only the `proxhaven-web` user. Each request carries the user's ticket, the account is read from the ticket Proxmox signed and not from what the web service says, and operations are a closed list. There is no "run command" request.
+
+**Files.** Each operation runs in its own short-lived process. For a container, that process first joins its user and mount namespaces and takes the identity of the container's root. On the server:
+
+- `/etc/pve`, `/proc`, `/sys` and `/dev` are read-only;
+- `/etc/pve/priv` and ProxHaven's own databases, keys and sockets are not shown at all;
+- saving compares the version you opened, so nobody's change is overwritten silently, and keeps the previous version in the trash.
+
+This protects against accidents and against a bug in the panel's file screen. It is not a barrier against `root@pam` itself, who also has a terminal.
+
+**Docker.** Fixed scripts run through `pct exec`. Names and identifiers are validated and passed as arguments, never joined into a script.
+
+**Audit log.** Reading a file, every change, every Docker action and every network change are recorded with account and address. Listing folders is not.
 
 ## Secrets
 
@@ -148,6 +180,8 @@ ProxHaven does not trust the system CA store for the Proxmox API, and there is n
 
 Both services use `UMask=0077`.
 
+`proxhaven-tools` has almost none of these protections, and cannot: a private mount namespace would hide the real disk, and `NoNewPrivileges`, system call filters or `RestrictNamespaces` stop it from entering containers. Its unit file explains each omission. If you do not need the server tools, turn it off with `systemctl disable --now proxhaven-tools`; the rest of the panel keeps working.
+
 ## Supply chain
 
 - `unsafe` code is forbidden in every crate (`unsafe_code = "forbid"`), and Clippy runs with every default lint denied.
@@ -157,9 +191,12 @@ Both services use `UMask=0077`.
 
 ## Known limits
 
-- **A compromised web service can ride an active administrator session.** It cannot become root on its own, but while an administrator is signed in it holds that ticket and could send network requests with it.
+- **A compromised web service can ride an active administrator session.** It cannot become root on its own, but while an administrator is signed in it holds that ticket and could send network requests with it. The unlock is enforced by the web service, so with the ticket of `root@pam` it could also use the server tools.
 - **Root on the host defeats encryption at rest.** The master key is on the same machine.
 - **Cloud firewalls are out of scope.** ProxHaven reminds you when a TCP port is not reachable but cannot open it for you.
+- **A container's own console does not need unlocking.** It goes through Proxmox with the same rights as in the official panel.
+- **An open terminal is not closed when the session locks.** It closes when the session ends.
+- **Going from a fixed address to DHCP does not update `/etc/hosts`**, where Proxmox keeps the server's address. Reserve the same address on the router, or edit the file.
 - **IPv6 forwarding is not supported yet.**
 
 ---

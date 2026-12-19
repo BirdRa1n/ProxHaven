@@ -69,6 +69,7 @@ Each delivery starts with a design that is approved before any code is written, 
 |---|---|---|
 | 1. Foundation | [Design](superpowers/specs/2026-12-17-proxhaven-delivery-1-design.md) | [Plan](superpowers/plans/2026-12-17-proxhaven-delivery-1.md) |
 | 2. Network | [Design](superpowers/specs/2026-12-17-proxhaven-delivery-2-design.md) | [Plan](superpowers/plans/2026-12-17-proxhaven-delivery-2.md) |
+| Server tools | [Design](superpowers/specs/2026-12-19-proxhaven-server-tools-design.md) | none |
 
 The Brasa interface is described in [section 6 of the delivery 1 design](superpowers/specs/2026-12-17-proxhaven-delivery-1-design.md#6-interface).
 

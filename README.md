@@ -107,6 +107,23 @@ It replaces **WG Manager**, its predecessor. A guided switch takes over the exis
       <sub>A single <code>.deb</code> for Proxmox VE 9. No Rust, Node or Python on the server, under 50 MB of memory at rest, hardened systemd units.</sub>
     </td>
   </tr>
+  <tr>
+    <td valign="top">
+      <img src="docs/assets/icons/console.svg" width="40" alt=""><br>
+      <b>Server tools</b><br>
+      <sub>Terminal, disks and network interfaces of the Proxmox host itself. An address change undoes itself after 2 minutes unless you confirm.</sub>
+    </td>
+    <td valign="top">
+      <img src="docs/assets/icons/tasks.svg" width="40" alt=""><br>
+      <b>File manager</b><br>
+      <sub>Drop, edit, move and download files on the server and inside containers, with a trash and previous versions.</sub>
+    </td>
+    <td valign="top">
+      <img src="docs/assets/icons/package.svg" width="40" alt=""><br>
+      <b>Docker in containers</b><br>
+      <sub>Containers, logs and resource use; images with their size, updates and clean-up.</sub>
+    </td>
+  </tr>
 </table>
 
 ## 📋 Contents
@@ -146,7 +163,7 @@ The package also installs `wireguard-tools`, `openssh-client` and `iptables`, an
 | Configuration | `/etc/proxhaven/config.toml` |
 | Panel data (sessions are in memory only) | `/var/lib/proxhaven` |
 | Network database, master key and switch backups (root only) | `/var/lib/proxhaven-helper` |
-| Logs | `journalctl -u proxhaven-web -u proxhaven-helper` |
+| Logs | `journalctl -u proxhaven-web -u proxhaven-helper -u proxhaven-tools` |
 | Change the address | `proxhaven-setup` (or `proxhaven-setup --listen 100.64.0.10:8787`) |
 | Remove, keeping data | `apt remove proxhaven` |
 | Remove everything | `apt purge proxhaven` |
@@ -167,6 +184,8 @@ All options in `/etc/proxhaven/config.toml` are optional. Unknown keys are rejec
 | `pve_url` | `https://127.0.0.1:8006` | Proxmox API. Its certificate is always verified; there is no option to skip it. |
 | `helper_socket` | `/run/proxhaven/helper.sock` | Unix socket of the root helper. |
 | `data_dir` | `/var/lib/proxhaven` | Panel database and generated certificate. |
+| `tools_socket` | `/run/proxhaven-tools/tools.sock` | Unix socket of the server tools. |
+| `trusted_proxies`, `client_ip_header` | none | Where a proxy connects from and the header with the visitor's address. Set both when the panel is behind a proxy or tunnel. |
 
 See the [configuration reference](docs/configuration.md) for examples, including a reverse proxy setup.
 </details>
@@ -213,9 +232,10 @@ The rollback is scheduled **on the machine itself**, so it fires even if your co
 |---|---|---|
 | **`proxhaven-web`** | `proxhaven`, no capabilities | Serves the interface and the API. Calls Proxmox with the session of whoever signed in, so each person sees and does only what Proxmox allows. Streams live data (SSE) and consoles (WebSocket). |
 | **`proxhaven-helper`** | `root`, only `CAP_NET_ADMIN` and `CAP_NET_RAW` | Owns the network. Keeps the registry and secrets, applies rules, talks to each VPS over `ssh` and to the Cloudflare API. Accepts a closed list of typed requests on a local socket and checks `Sys.Modify` with Proxmox for each one. |
+| **`proxhaven-tools`** | `root` | Files, Docker, usage and the server's interfaces. Works inside the container's own namespaces, and checks the account with Proxmox on every request. |
 | **Proxmox VE** | — | The single source of truth for machines, permissions, tasks and metric history. ProxHaven stores no metrics. |
 
-The workspace is split into focused crates: `pve-client` (typed Proxmox API client), `web`, `helper`, `protocol` (socket messages), `network` (pure rule generation and parsing), `cloudflare`, `legacy` (WG Manager reader), plus `pve-mock`, `cf-mock` and `lab` for testing. The React interface is embedded in the `proxhaven-web` binary. Details in the [architecture guide](docs/architecture.md).
+The workspace is split into focused crates: `pve-client` (typed Proxmox API client), `web`, `helper`, `tools`, `files`, `protocol` (socket messages), `network` (pure rule generation and parsing), `cloudflare`, `legacy` (WG Manager reader), plus `pve-mock`, `cf-mock` and `lab` for testing. The React interface is embedded in the `proxhaven-web` binary. Details in the [architecture guide](docs/architecture.md).
 
 ## 🔒 Security
 
@@ -226,7 +246,8 @@ The workspace is split into focused crates: `pve-client` (typed Proxmox API clie
       <ul>
         <li>Login is checked by Proxmox; the password is never stored or logged.</li>
         <li>The Proxmox ticket stays in server memory. The browser gets a random ID in a <code>__Host-</code> cookie, <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite=Strict</code>.</li>
-        <li>Sessions end after 8 hours, or 1 hour idle. 8 failed logins per address or account lock for 10 minutes.</li>
+        <li>Sessions end after 8 hours, or 1 hour idle. 8 failed logins per address lock for 10 minutes.</li>
+        <li>Server tools ask for the password and a second-factor code again, and lock after 15 minutes.</li>
       </ul>
     </td>
     <td width="50%" valign="top">
@@ -291,6 +312,7 @@ Found a vulnerability? Please follow the [security policy](SECURITY.md). The ful
 |---|---|---|
 | **1. Foundation** | Login with 2FA, dashboard, machine page, 24-hour charts, power actions, consoles, three languages, migration preview | ✅ Done, validated on a real server |
 | **2. Network** | VPS, WireGuard, port forwards, Cloudflare, the switch from WG Manager with rollback | ✅ Done as `0.2.0`, validated on a real server |
+| **Server tools** | Terminal, files, Docker in containers, usage and server interfaces | 🧪 Built, not yet validated on a real server |
 | **Brasa interface** | New visual design, task terminal, processor per machine, sortable tables | ✅ In `main` |
 | 3. Scripts | Community scripts catalog with pinned versions, review and a live terminal | 🔜 Planned |
 | 4. Create and protect | Create and edit machines, backups, snapshots and storage | 🔜 Planned |

@@ -6,6 +6,15 @@ All notable changes to ProxHaven are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **Server terminal**, for `root@pam`.
+- **File manager** on the server and inside unprivileged containers: upload by dragging, edit, rename, move, permissions, download, and a trash that also keeps previous versions.
+- **Docker in containers**: containers with processor, memory and network use, logs, start, stop and restart; images with size and who uses them, download, update, remove and clean up.
+- **Disk and network usage** of the server and of each container.
+- **Server network interfaces**: fixed, automatic or disabled IPv4 and IPv6, and turning interfaces on or off. Changes are undone after 2 minutes unless confirmed.
+- **Unlocking**: these actions ask for the password and a second-factor code again. An account without two-factor authentication cannot use them.
+- **Recent sign-ins** on the new account page.
+- `trusted_proxies` and `client_ip_header`, so the sign-in limit and the audit log use the visitor's real address behind a proxy or tunnel.
+- Service `proxhaven-tools`, enabled when upgrading from an earlier version.
 - **Brasa interface.** A new dark design with an ember-orange accent: server indicators against their 24-hour average, processor of the six busiest machines on one chart, tick gauges for CPU, memory and storage, network traffic and a sortable machines table.
 - **Task terminal** on the dashboard: the 30 most recent server tasks, with the log of the selected task streamed while it runs.
 - API: `GET /api/nodes/{node}/tasks` and `GET /api/tasks/{task}/log?start=N`.
@@ -16,6 +25,10 @@ All notable changes to ProxHaven are listed here. The format follows [Keep a Cha
 - **New sign-in screen**: the form on one side and what the panel does on the other; a single column on phones.
 - API: `range=day|week|month` on the node and machine history endpoints.
 - Documentation in English: installation, configuration, networking, architecture, security model, HTTP API and development guides, with diagrams.
+
+### Changed
+
+- The sign-in limit per account is now 60 failures and does not apply to addresses that signed in recently, so a stranger cannot lock you out.
 
 ### Fixed
 

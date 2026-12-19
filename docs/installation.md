@@ -86,6 +86,17 @@ Open `https://<address>:8787`. Sign in with the same user, password and realm yo
 - The interface follows your browser's language (English, Brazilian Portuguese or Spanish). You can change it in the side menu; the choice is saved for your account.
 - Everything you see is filtered by your Proxmox permissions. A user with access to two containers sees only those two.
 - The **Network** area appears only for accounts with `Sys.Modify` on `/`.
+- The server's terminal, files and network interfaces appear only for `root@pam`.
+
+### Turn on two-factor authentication
+
+Terminals on the server, files, server network and Docker changes need an *unlocked* session: your password and a second-factor code, asked again in the panel. **An account without two-factor authentication cannot unlock.** To enrol it, in the official panel (port 8006):
+
+1. Open **Datacenter → Permissions → Two Factor**.
+2. Choose **Add → TOTP** for the account and scan the code with an authenticator app.
+3. Choose **Add → Recovery Keys** and keep them somewhere safe, for the day you lose the phone.
+
+Proxmox accepts each TOTP code only once. If the code you just used to sign in is refused, wait for the next one.
 
 ## HTTPS certificate
 
@@ -112,13 +123,18 @@ When a proxy such as Caddy, nginx or a Cloudflare tunnel serves the panel under 
 ```toml
 listen = "127.0.0.1:8787"
 origin = "https://panel.example.com"
+trusted_proxies  = ["127.0.0.1"]
+client_ip_header = "x-real-ip"
 ```
+
+`trusted_proxies` is the address the proxy connects **from**, and `client_ip_header` the header it fills with the visitor's address: `cf-connecting-ip` for a Cloudflare tunnel. With them, the sign-in limit and the audit log use the real address of each visitor. The panel trusts that header completely on those connections, so the proxy must overwrite it, never pass on what the visitor sent, and nobody else should be able to connect from that address.
 
 The proxy must:
 
 - connect to the panel over HTTPS (it never serves plain HTTP);
 - keep the `Host` header, or set `origin` as above;
 - forward WebSocket upgrades on `/api/console/*`;
+- accept request bodies of 8 MiB (uploads are sent in parts of that size);
 - not buffer `GET /api/live`, a Server-Sent Events stream.
 
 <details>
@@ -127,6 +143,7 @@ The proxy must:
 ```caddyfile
 panel.example.com {
   reverse_proxy https://127.0.0.1:8787 {
+    header_up X-Real-IP {remote_host}
     transport http {
       tls_insecure_skip_verify   # only for the self-signed certificate on the same host
     }
@@ -145,13 +162,13 @@ sha256sum -c SHA256SUMS
 apt install ./proxhaven_*_amd64.deb
 ```
 
-Before the new version opens the database, the installer saves a copy in `/var/lib/proxhaven/backups/<previous-version>/`. Services that were enabled are restarted. Your configuration and the network area are kept.
+Before the new version opens the database, the installer saves a copy in `/var/lib/proxhaven/backups/<previous-version>/`. Services that were enabled are restarted. Coming from a version before 0.3.0, `proxhaven-tools` is also enabled; to do without the server tools, run `systemctl disable --now proxhaven-tools`, and later upgrades keep it off. Your configuration and the network area are kept.
 
 ## Remove
 
 | Command | Effect |
 |---|---|
-| `apt remove proxhaven` | Stops and disables both services. Configuration and data stay. |
+| `apt remove proxhaven` | Stops and disables the services. Configuration and data stay. |
 | `apt purge proxhaven` | Also deletes `/etc/proxhaven`, `/var/lib/proxhaven` and the `proxhaven` user. |
 
 `apt purge` is careful with the network:
@@ -160,14 +177,17 @@ Before the new version opens the database, the installer saves a copy in `/var/l
 - If any `PXH-*` firewall rule is still active, it **keeps** `/var/lib/proxhaven-helper`: without the master key those rules could not be managed, and you could not go back to WG Manager.
 - Otherwise it deletes the network database and key, but **keeps** the switch backups in `/var/lib/proxhaven-helper/backups` if there are any.
 
+- If a change of the server's network is waiting for confirmation, it keeps `/var/lib/proxhaven-tools/network`, which holds the previous files.
+- Trash folders (`.proxhaven-trash`) stay, because they may hold your files. Empty them in the panel first.
+
 To remove everything after a switch, first use **Back to WG Manager** in the panel, or remove the `PXH-*` chains yourself, then purge.
 
 ## Troubleshooting
 
 ```bash
-# Both services
-systemctl status proxhaven-web proxhaven-helper
-journalctl -u proxhaven-web -u proxhaven-helper --since "1 hour ago"
+# All services
+systemctl status proxhaven-web proxhaven-helper proxhaven-tools
+journalctl -u proxhaven-web -u proxhaven-helper -u proxhaven-tools --since "1 hour ago"
 
 # What is listening
 ss -ltnp | grep 8787
@@ -177,8 +197,11 @@ ss -ltnp | grep 8787
 |---|---|
 | The page does not open | Check `listen` in `/etc/proxhaven/config.toml` and that the address exists on the server (`ip -br addr`). Run `proxhaven-setup` again to change it. |
 | "Proxmox is not responding" after sign-in | `pveproxy` is down or `pve_url` is wrong. `systemctl status pveproxy`. |
-| "Proxmox certificate changed" | The panel accepts only the exact certificate Proxmox uses, which the helper reads from `/etc/pve/local`. After replacing the Proxmox certificate, restart both services. |
-| Sign-in refused after several attempts | 8 failures in 10 minutes from one address or for one account lock sign-in for that address or account. Wait 10 minutes. |
+| "Proxmox certificate changed" | The panel accepts only the exact certificate Proxmox uses, which the helper reads from `/etc/pve/local`. After replacing the Proxmox certificate, restart the services. |
+| Sign-in refused after several attempts | 8 failures in 10 minutes from one address lock sign-in for that address. Wait 10 minutes. If it happens to everyone at once behind a proxy, set `trusted_proxies` and `client_ip_header`. |
+| "This account has no two-factor authentication" | Enrol it in the official panel: see [Turn on two-factor authentication](#turn-on-two-factor-authentication). |
+| Server tools are not available | `proxhaven-tools` is stopped: `systemctl status proxhaven-tools`. |
+| Files of a container do not open | The container is privileged, and its root is the server's root. Convert it to unprivileged with a backup and restore. |
 | The Network area is missing | Your account needs `Sys.Modify` on `/` in Proxmox. |
 | "Network area unavailable" in the log | The helper cannot read its master key. Check ownership and mode of `/var/lib/proxhaven-helper` (`root`, `0700`). |
 | A port works only until reboot | Install `iptables-persistent`. |

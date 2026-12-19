@@ -32,15 +32,15 @@
 
 ## Components
 
-| | `proxhaven-web` | `proxhaven-helper` |
-|---|---|---|
-| **Runs as** | `proxhaven`, no capabilities | `root`, bounding set `CAP_NET_ADMIN CAP_NET_RAW` |
-| **Listens on** | HTTPS, `listen` from `config.toml` | Unix socket `/run/proxhaven/helper.sock`, user `proxhaven` only |
-| **Talks to** | Browser, Proxmox API, helper socket | Proxmox API, `iptables`, `wg`, `ip`, `ssh`, Cloudflare API, `systemctl` |
-| **Stores** | `proxhaven.db`: language preferences and the audit log | Network database and encrypted secrets |
-| **Binary** | `/usr/bin/proxhaven-web`, interface embedded | `/usr/libexec/proxhaven-helper` |
+| | `proxhaven-web` | `proxhaven-helper` | `proxhaven-tools` |
+|---|---|---|---|
+| **Runs as** | `proxhaven`, no capabilities | `root`, bounding set `CAP_NET_ADMIN CAP_NET_RAW` | `root`, no mount sandbox |
+| **Listens on** | HTTPS, `listen` from `config.toml` | Unix socket `/run/proxhaven/helper.sock`, user `proxhaven` only | Unix socket `/run/proxhaven-tools/tools.sock`, user `proxhaven` only |
+| **Talks to** | Browser, Proxmox API, both sockets | Proxmox API, `iptables`, `wg`, `ip`, `ssh`, Cloudflare API, `systemctl` | Proxmox API, `pct`, `lxc-info`, `ifreload`, the file system |
+| **Stores** | `proxhaven.db`: language preferences and the audit log | Network database and encrypted secrets | Copies of the network files during a change |
+| **Binary** | `/usr/bin/proxhaven-web`, interface embedded | `/usr/libexec/proxhaven-helper` | `/usr/libexec/proxhaven-tools` |
 
-A third unit, `proxhaven-guest-task@.service`, runs one installation inside a container (WireGuard or `cloudflared`) with scripts shipped in the package. It is started by the helper and runs outside the helper's sandbox, because `pct exec` needs to enter the container's namespaces.
+Another unit, `proxhaven-guest-task@.service`, runs one installation inside a container (WireGuard or `cloudflared`) with scripts shipped in the package. It is started by the helper and runs outside the helper's sandbox, because `pct exec` needs to enter the container's namespaces.
 
 ## Workspace
 
@@ -49,7 +49,9 @@ crates/
 ├── pve-client   Typed Proxmox VE API client: auth, guests, metrics, tasks, consoles, certificate pinning
 ├── web          proxhaven-web: Axum server, sessions, live channel, console bridge, embedded interface
 ├── helper       proxhaven-helper: socket server, operations, vault, network area, takeover
-├── protocol     Messages between web and helper (length-prefixed JSON, closed enums)
+├── tools        proxhaven-tools: files, Docker, usage and the server's own network
+├── files        File operations and the worker process that enters containers
+├── protocol     Messages between web, helper and tools (length-prefixed JSON, closed enums)
 ├── network      Pure logic: rule generation and parsing, WireGuard, address following, state comparison
 ├── cloudflare   Cloudflare API client: tunnels, ingress, DNS
 ├── legacy       Read-only access to WG Manager's database and NAT rules
@@ -153,6 +155,43 @@ enum Request {
 - **Limits.** 64 KiB per request, 8 MiB per response, 30 seconds per call. Unknown fields are rejected.
 - **Optimistic concurrency.** Each change carries the `revision` it was based on. If the network changed in the meantime, the helper refuses with `stale` and returns the current view.
 
+## Server tools
+
+`proxhaven-tools` answers four kinds of request: files, Docker, usage and the server's network. Like the helper, it takes one request per connection and checks the user's ticket with Proxmox. File content follows the JSON frame as raw bytes, so a large file never sits in memory.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant W as proxhaven-web
+    participant T as proxhaven-tools
+    participant P as Proxmox
+    participant K as Worker process
+    W->>T: {ticket, Files {place, op}} + content
+    T->>P: who is this, and may they?
+    T->>K: start, one per operation
+    K->>K: join the container's namespaces
+    K-->>T: reply + content
+    T-->>W: reply + content
+```
+
+- **Uploads** arrive in parts of 8 MiB, written to a hidden file beside the destination. The last part renames it, so a half-sent file never appears under its name.
+- **The trash** is a `.proxhaven-trash` folder on the same disk, so deleting is a rename. Saving a file keeps its 10 previous versions there.
+- **Docker** output comes from `docker` inside the container, through `pct exec`. Image downloads run in the background, and the page asks for their progress.
+
+### Changing the server's address
+
+```mermaid
+stateDiagram-v2
+    [*] --> Testing: apply, copy files, schedule undo, ifreload
+    Testing --> Kept: confirm within 2 minutes
+    Testing --> Restored: undo, or 2 minutes pass
+    Testing --> Restored: server restarts (before the network starts)
+    Kept --> [*]
+    Restored --> [*]
+```
+
+Only the lines ProxHaven understands in `/etc/network/interfaces` are rewritten; comments and everything else stay as they were. The undo runs in its own systemd unit, independent of the panel. `proxhaven-network-restore.service` covers a restart in the middle. Interfaces that are not declared in that file are not shown.
+
 ## Network state
 
 The helper owns the network area. It keeps a registry of VPS, forwards, Cloudflare accounts and tunnels, with secrets encrypted by a master key (`AES-256-GCM`, bound to the database row). On each refresh it reads the real state of the host and each VPS (`iptables-save`, `wg show`, routes) and compares it with the registry, rule by rule, using the `pxh:<id>` comment.
@@ -163,7 +202,7 @@ Shell scripts run by the helper are fixed strings compiled into the binary. Valu
 
 A single-page React application, embedded in the binary and served with a strict Content Security Policy.
 
-- **Routing:** `react-router`. Screens: sign-in, dashboard (with the task terminal), machines, machine detail, console, and the network area (ports, VPS, Cloudflare, switch).
+- **Routing:** `react-router`. Screens: sign-in, dashboard (with the task terminal), machines, machine detail (with files and Docker for containers), console, the server (usage, terminal, files, interfaces), the account, and the network area (ports, VPS, Cloudflare, switch).
 - **Data:** a small typed client (`frontend/src/api`) with the same error codes as the server.
 - **Charts:** hand-written SVG, with an accessible table view for every chart.
 - **Languages:** `i18next` with `pt-BR`, `en` and `es`. A unit test fails if any key exists in one language and not the others.

@@ -18,6 +18,10 @@
 - [Machines](#machines)
 - [Tasks](#tasks)
 - [Consoles](#consoles)
+- [Files](#files)
+- [Docker](#docker)
+- [Usage](#usage)
+- [Server network](#server-network)
 - [Network](#network)
 - [Preferences](#preferences)
 
@@ -30,7 +34,7 @@
 | **Authentication** | `__Host-proxhaven` session cookie, set by sign-in |
 | **Writes** | Every method other than `GET` and `HEAD` needs the `X-CSRF-Token` header, with the `csrf` value from `GET /api/auth/me` |
 | **Background requests** | Send `X-Proxhaven-Background: 1` on automatic refreshes so they do not keep an idle session alive |
-| **Body size** | 64 KiB at most |
+| **Body size** | 64 KiB at most; 8 MiB for file content |
 | **Times** | Unix seconds |
 | **Bytes** | Raw byte counts; CPU as a fraction of the machine's cores (`0.25` = 25 %) |
 | **Caching** | Every API response has `Cache-Control: no-store` |
@@ -59,6 +63,10 @@ Every error has the same shape. `code` is stable and translated by the interface
 | `401` | `auth.invalid` | Wrong user, password or realm. |
 | `401` | `auth.totp_invalid` | Wrong second-factor code. |
 | `429` | `auth.rate_limited` | Too many failed sign-ins for this address or account. |
+| `403` | `auth.locked` | The session is locked. Call `POST /api/auth/unlock` and repeat. |
+| `403` | `auth.tfa_required` | The account has no second factor, so it cannot unlock. |
+| `403` | `tools.root_only` | Only `root@pam` may do this. |
+| `502` | `tools.offline` | `proxhaven-tools` did not answer. |
 | `403` | `csrf.invalid` | Missing or wrong `X-CSRF-Token`, or a console request from another origin. |
 | `403` | `pve.forbidden` | Proxmox refused: the account lacks the permission. |
 | `404` | `not_found` | Unknown route. |
@@ -72,7 +80,7 @@ Every error has the same shape. `code` is stable and translated by the interface
 | `502` | `pve.error` | Any other Proxmox error; see `detail`. |
 | `500` | `internal` | Unexpected failure. The log has the details. |
 
-Network requests have their own codes; see [Network errors](#network-errors).
+Network requests have their own codes; see [Network errors](#network-errors). So do the server tools; see [Tool errors](#tool-errors).
 
 ## Authentication
 
@@ -103,6 +111,22 @@ Sets the session cookie. `totp: true` means a second factor is required: the ses
 { "code": "123456" }
 ```
 
+### `POST /api/auth/unlock`
+
+```json
+{ "password": "…", "code": "123456" }
+```
+
+Unlocks the session for 15 minutes, renewed by each protected request that does not carry `X-Proxhaven-Background`. Failures count towards the sign-in limit. Signing in with a TOTP code also unlocks.
+
+### `GET /api/auth/logins`
+
+Recent sign-ins of the account.
+
+```json
+[{ "at": "2026-12-19T12:00:00Z", "ip": "203.0.113.7" }]
+```
+
 ### `POST /api/auth/logout`
 
 Ends the session and clears the cookie. Needs `X-CSRF-Token`.
@@ -114,11 +138,11 @@ Ends the session and clears the cookie. Needs `X-CSRF-Token`.
   "userid": "alice@pve",
   "csrf": "4f0c…",
   "language": "en",
-  "capabilities": { "admin": false }
+  "capabilities": { "admin": false, "root": false }
 }
 ```
 
-`language` is `null` until the user picks one. `admin` is `true` when the account has `Sys.Modify` on `/`, and controls whether the interface shows the network area.
+`language` is `null` until the user picks one. `admin` is `true` when the account has `Sys.Modify` on `/`, and controls whether the interface shows the network area. `root` is `true` for `root@pam`.
 
 ## Dashboard and live data
 
@@ -262,9 +286,114 @@ Creates a one-time console grant, valid for 30 seconds.
 
 `type` is `term` for containers (xterm.js) and `vnc` for VMs (noVNC). `password` is the VNC password, when there is one.
 
+### `POST /api/nodes/{node}/console`
+
+The same for a terminal on the server itself. Only `root@pam`, with the session unlocked.
+
 ### `GET /api/console/{id}`
 
 WebSocket upgrade. The `Origin` header must match the request host or the configured `origin`. The grant is consumed on connect. The connection closes when the session ends.
+
+## Files
+
+`{place}` is `host` (only `root@pam`) or the number of a container (`Sys.Modify` on `/`). Every request needs an unlocked session.
+
+### `POST /api/files/{place}`
+
+One operation, named by `op`:
+
+| `op` | Fields | Reply (`type`) |
+|---|---|---|
+| `list` | `path` | `folder`: `path`, `entries`, `truncated`, `read_only`, `free`, `total` |
+| `disks` | | `disks` |
+| `read` | `path` | `text`: `path`, `text`, `version`, `mode`, `read_only` |
+| `create_folder` | `path` | `done` |
+| `move` | `from`, `to` | `done` |
+| `permissions` | `path`, `mode` (decimal: `420` is `0644`) | `done` |
+| `trash` | `path` | `done` |
+| `trash_list` | `path`, any path on the disk | `trash`: `entries` |
+| `restore` | `path`, `id` | `done` |
+| `purge` | `path`, `id` (`null` empties the trash) | `done` |
+| `cancel_upload` | `dir`, `upload` | `done` |
+
+### `PUT /api/files/{place}/content`
+
+The body is the raw content. The operation goes in the `X-Proxhaven-Op` header as JSON, with every non-ASCII character escaped (`\u00e7`).
+
+| `op` | Fields | Reply |
+|---|---|---|
+| `write` | `path`, `version` from `read`, or `null` for a new file | `saved`: `version` |
+| `upload` | `dir`, `name`, `upload` (an identifier you choose), `offset`, `size` (whole file), `replace` | `uploaded`: `received`, `done` |
+
+### `POST /api/files/{place}/download`
+
+`{ "path": "/etc/hosts" }` returns `{ "id": "…" }`, a single-use identifier for `GET /api/download/{id}`, which sends the file.
+
+## Docker
+
+### `POST /api/docker/{vmid}`
+
+Docker inside a container. Needs `Sys.Modify` on `/`; the operations that change something also need an unlocked session.
+
+| `op` | Fields | Unlock | Reply (`type`) |
+|---|---|---|---|
+| `show` | | no | `overview`: `version`, `containers`, `images`, `disk` |
+| `stats` | | no | `stats`: processor, memory, network and disk per container. Takes about 2 seconds. |
+| `logs` | `id` | no | `logs`: `text` |
+| `progress` | | no | `progress`: `pull`, the last image download |
+| `start`, `stop`, `restart` | `id` | yes | `done` |
+| `pull` | `image` | yes | `done`; the download goes on in the background |
+| `remove_image` | `id` | yes | `done` |
+| `prune` | | yes | `pruned`: `freed` |
+
+Sizes, dates and status texts are the ones Docker prints, in English.
+
+## Usage
+
+### `GET /api/usage/{place}`
+
+Disks and network interfaces of the server or of a container. Needs the same account as [Files](#files), but not an unlocked session.
+
+## Server network
+
+### `POST /api/host-network`
+
+Only `root@pam`, with the session unlocked. Every operation replies with the current state: `revision`, `interfaces`, `undo_at`, `trying`, `pending_elsewhere`.
+
+```json
+{ "op": "apply", "revision": "…", "name": "vmbr0", "enabled": true,
+  "v4": { "mode": "static", "address": "192.0.2.10/24", "gateway": "192.0.2.1" },
+  "v6": { "mode": "auto" } }
+```
+
+- `v4.mode`: `off`, `dhcp` or `static`. `v6.mode`: `off`, `auto`, `dhcp` or `static`.
+- After `apply`, send `{ "op": "confirm" }` before `undo_at`, or the previous configuration returns. `{ "op": "undo" }` returns at once.
+- `{ "op": "show" }` only reads.
+
+### Tool errors
+
+| Status | Code | Meaning |
+|---|---|---|
+| `409` | `tools.guest_stopped` | The container is off or on another server. |
+| `409` | `tools.privileged` | Files of privileged containers are refused. |
+| `422` | `files.invalid_path` | The path is malformed. |
+| `404` | `files.not_found` | It does not exist. |
+| `403` | `files.denied` | The system refused, or the path belongs to ProxHaven. |
+| `409` | `files.exists`, `files.not_folder`, `files.is_folder`, `files.special`, `files.binary`, `files.read_only` | The item does not allow the operation. |
+| `409` | `files.changed` | The file changed since `version`. |
+| `409` | `files.other_disk` | Moving between disks is not supported. |
+| `413` | `files.too_large` | Too large for the editor or for one part. |
+| `507` | `files.no_space` | The disk is full. |
+| `500` | `files.failed` | Any other failure; see `detail`. |
+| `409` | `docker.missing` | Docker is not installed in the container. |
+| `409` | `docker.busy` | An image is already being downloaded there. |
+| `502` | `docker.failed` | Docker refused; `detail` has its message. |
+| `422` | `hostnet.invalid` | An address or combination is not valid. |
+| `409` | `hostnet.changed` | The configuration changed since `revision`. |
+| `409` | `hostnet.pending` | A change is waiting, here or in the official panel. |
+| `409` | `hostnet.expired` | It had already been undone when you confirmed. |
+| `409` | `hostnet.unsupported` | The interface uses something the panel does not edit. |
+| `502` | `hostnet.failed` | The system did not apply it. |
 
 ## Network
 

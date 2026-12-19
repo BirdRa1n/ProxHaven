@@ -26,6 +26,9 @@ systemctl restart proxhaven-web
 | `tls_key` | path | none | PEM private key. Without both, a self-signed certificate is generated in `data_dir` and reused. |
 | `pve_url` | URL | `"https://127.0.0.1:8006"` | Proxmox VE API. Its certificate must match the one Proxmox uses on this host exactly; see [Security model](security-model.md#proxmox-certificate). |
 | `helper_socket` | path | `"/run/proxhaven/helper.sock"` | Unix socket of `proxhaven-helper`. |
+| `tools_socket` | path | `"/run/proxhaven-tools/tools.sock"` | Unix socket of `proxhaven-tools`. |
+| `trusted_proxies` | list of IP addresses | `[]` | Addresses your reverse proxy or tunnel connects from. Must be set together with `client_ip_header`. |
+| `client_ip_header` | header name | none | Header in which the proxy sends the visitor's address. It is read only on connections from `trusted_proxies`. |
 | `data_dir` | path | `"/var/lib/proxhaven"` | Panel database (language preferences and the audit log, no secrets) and the generated certificate. |
 
 ### Examples
@@ -56,7 +59,11 @@ The web service has no capabilities, so it cannot bind ports below 1024. To serv
 ```toml
 listen = "127.0.0.1:8787"
 origin = "https://panel.example.com"
+trusted_proxies  = ["127.0.0.1"]
+client_ip_header = "x-real-ip"        # "cf-connecting-ip" for a Cloudflare tunnel
 ```
+
+Without the last two options every visitor seems to come from the proxy, so a stranger who fails to sign in can lock you out.
 
 See [Installation → Behind a reverse proxy](installation.md#behind-a-reverse-proxy) for what the proxy must forward.
 </details>
@@ -80,6 +87,17 @@ The path of the file itself can be changed with the `PROXHAVEN_CONFIG` environme
 | `PROXHAVEN_LEGACY_DB` | `/opt/wg-proxy-manager/data.db` | WG Manager database, read during the switch. |
 | `PROXHAVEN_NAT_COMMAND` | `/usr/sbin/iptables-save -t nat` | Command that lists the host NAT rules. |
 
+## Tools environment
+
+`proxhaven-tools` has no configuration file either.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PROXHAVEN_USER` | `proxhaven` | Only this user may connect to the socket. |
+| `PROXHAVEN_SOCKET` | `/run/proxhaven-tools/tools.sock` | Socket the web service connects to. |
+| `PROXHAVEN_PVE_URL` | `https://127.0.0.1:8006` | Proxmox API, used to check each user's permission. |
+| `PROXHAVEN_PVE_CERT` | the same two files as the helper | One certificate to accept instead. For tests. |
+
 ## Files and directories
 
 | Path | Owner | Mode | Contents |
@@ -87,6 +105,9 @@ The path of the file itself can be changed with the `PROXHAVEN_CONFIG` environme
 | `/etc/proxhaven/config.toml` | `root:proxhaven` | `0640` | Panel configuration. |
 | `/var/lib/proxhaven/` | `proxhaven` | `0700` | `proxhaven.db` (preferences and audit log), generated TLS certificate, upgrade backups in `backups/<version>/`. |
 | `/var/lib/proxhaven-helper/` | `root` | `0700` | `network/` database, `network.key` master key, `backups/` from the switch. |
+| `/var/lib/proxhaven-tools/` | `root` | `0700` | Copy of the server's network files while a change waits for confirmation. |
+| `/run/proxhaven-tools/` | `root:proxhaven` | `0750` | `tools.sock`. |
+| `.proxhaven-trash/` at the root of each disk | `root` | `0700` | Deleted files and the last 10 versions of each edited file, until you empty the trash. Containers have their own. |
 | `/run/proxhaven/` | `root:proxhaven` | `0750` | `helper.sock`. |
 | `/run/proxhaven-helper/` | `root` | `0700` | Runtime state that must survive a helper restart. |
 | `/etc/wireguard/` | `root` | `0600` files | WireGuard configurations of the host, with a copy next to each before a change. |
@@ -111,9 +132,15 @@ Sessions are **never** written to disk: restarting `proxhaven-web` signs everyon
 | Session lifetime | 8 hours, renewed with Proxmox after each hour of use |
 | Idle timeout | 1 hour (live updates do not count as activity) |
 | Two-factor step | 5 minutes to type the code |
-| Sign-in failures | 8 per 10 minutes, per address and per account |
+| Sign-in failures | 8 per 10 minutes per address (per /64 in IPv6). 60 per account, not applied to addresses that signed in to it in the last 30 days |
+| Unlocked session | 15 minutes since the last protected action |
+| File upload | Parts of 8 MiB, no limit for the whole file |
+| File in the editor | 1 MiB of text |
+| Folder listing | 5,000 entries |
+| Image download | 45 minutes |
+| Server network change | Undone after 2 minutes unless confirmed |
 | Console grant | Single use, valid for 30 seconds |
-| Request body | 64 KiB |
+| Request body | 64 KiB (file content: 8 MiB) |
 | Helper call | 30 seconds, 64 KiB request, 8 MiB response |
 | Container task | 15 minutes |
 | Switch rollback | 2 minutes unless confirmed |

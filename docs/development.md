@@ -65,6 +65,7 @@ The Vite dev server proxies `/api` (including WebSockets) to `https://localhost:
 | `admin@pve` | Administrator, sees the network area |
 | `viewer@pve` | Read-only, limited set of machines |
 | `totp@pve` | Requires a second factor |
+| `root@pam` | Server terminal, files and interfaces |
 
 The easiest way to run everything together is the end-to-end script, which builds the interface and the binaries, starts `pve-mock`, the helper (pointed at a temporary directory and WG Manager fixtures) and the web service on free ports, then runs Playwright:
 
@@ -86,10 +87,11 @@ Read `e2e/run.sh` to see the exact environment each service gets; it is the refe
 | **Rule fixtures** | `crates/network`, `crates/legacy` | `cargo test -p network -p legacy` | Generated rules compared with real `iptables-save` output in both `iptables` modes |
 | **Helper** | `crates/helper` | `cargo test -p helper` | Malformed requests, users without permission, injection attempts in every text field, Cloudflare and SSH simulated |
 | **Lab** | `crates/lab` | `sudo -E PROXHAVEN_LAB=1 cargo test -p lab -- --test-threads=1` | Network namespaces simulating internet, VPS, host and container with real traffic: both paths, conflicting legacy rules, a connection drop during the switch, rollback and undo |
+| **Container entry** | `crates/tools/tests/guest.rs` | `sudo -E cargo test -p tools --test guest -- --ignored` | A file worker inside real user and mount namespaces: no access to the server's files, refusal of privileged ones |
 | **Interface** | `frontend/src/**/*.test.tsx` | `npm test --prefix frontend` | ESLint, then Vitest with jsdom: pages, charts, formatting, translations |
 | **End to end** | `e2e/tests` | `e2e/run.sh` | Sign-in with and without TOTP, dashboard, machine page, power, consoles, network, switch |
 | **Accessibility** | `e2e/tests/a11y.spec.ts` | `e2e/run.sh tests/a11y.spec.ts` | axe on every screen, in `pt-BR`, `en-US` and `es-MX`, at 1440 px and 390 px, plus no horizontal scrolling |
-| **Packaging** | `packaging/test-*.sh` | run in CI | `proxhaven-setup`, guest tasks, helper unit, the built `.deb` |
+| **Packaging** | `packaging/test-*.sh` | run in CI | `proxhaven-setup`, guest tasks, helper and tools units, the built `.deb` |
 
 > [!TIP]
 > The lab tests need root and run one at a time, because the `proxhaven-rollback` systemd unit is shared by every simulated network.
@@ -104,7 +106,7 @@ Every push to `main` and every pull request runs [`ci.yml`](../.github/workflows
 | `dependencies` | Ubuntu | `cargo audit`, `cargo deny check` |
 | `frontend` | Node 22 | `npm ci`, `npm audit --audit-level=high`, `npm test`, `npm run build` |
 | `e2e` | Node 22, Chromium | `e2e/run.sh` |
-| `lab` | Ubuntu, root | `cargo test -p lab` with real `iptables`, WireGuard and systemd |
+| `lab` | Ubuntu, root | `cargo test -p lab` with real `iptables`, WireGuard and systemd, then the container entry test |
 | `shell` | Ubuntu | `shellcheck` on every shell script |
 | `package` | `debian:trixie` | Builds and tests the `.deb` (see below) |
 
@@ -115,7 +117,7 @@ The package is built by [`package.yml`](../.github/workflows/package.yml) in a `
 ```bash
 npm ci --prefix frontend
 npm run build --prefix frontend
-cargo build --locked --release --bin proxhaven-web --bin proxhaven-helper
+cargo build --locked --release --bin proxhaven-web --bin proxhaven-helper --bin proxhaven-tools
 cargo install --locked cargo-deb
 cargo deb --no-build --locked -p web --output dist/
 packaging/test-package.sh dist/*.deb
