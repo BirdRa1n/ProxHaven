@@ -34,6 +34,13 @@ export const ICONS = {
   arrow: 'M5 12h14M13 6l6 6-6 6',
   server: 'M5 4h14v7H5zM5 13h14v7H5zM8 7.5h.01M8 16.5h.01',
   shield: 'M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6zM9 12l2 2 4-4',
+  folder: 'M3 6h6l2 2h10v11H3z',
+  file: 'M6 3h8l4 4v14H6zM14 3v4h4',
+  upload: 'M12 16V5M7 10l5-5 5 5M4 20h16',
+  download: 'M12 4v11M7 10l5 5 5-5M4 20h16',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
+  dots: 'M5 12h.01M12 12h.01M19 12h.01',
+  box: 'M12 3 4 7v10l8 4 8-4V7zM4 7l8 4 8-4M12 11v10',
   key: 'M14 4a6 6 0 1 1-4.9 9.5L4 18.6V21h3v-2h2v-2h2l1.2-1.2A6 6 0 0 1 14 4zM16 8h.01',
 } as const;
 
@@ -118,7 +125,7 @@ export function Meter({ value, color }: { value: number; color: string }) {
 }
 
 /** Janela sobre a tela. `locked` impede que ela feche antes da hora. */
-export function Dialog({ title, role, describedBy, locked, onCancel, children }: { title: string; role?: 'alertdialog'; describedBy?: string; locked?: boolean; onCancel: () => void; children: ReactNode }) {
+export function Dialog({ title, role, className, describedBy, locked, onCancel, children }: { title: string; role?: 'alertdialog'; className?: string; describedBy?: string; locked?: boolean; onCancel: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   // Precisa fechar antes de sair da tela, para o foco voltar ao botão que abriu.
@@ -131,6 +138,7 @@ export function Dialog({ title, role, describedBy, locked, onCancel, children }:
     <dialog
       ref={ref}
       role={role}
+      className={className}
       aria-labelledby={titleId}
       aria-describedby={describedBy}
       onCancel={(event) => {

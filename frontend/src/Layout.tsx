@@ -114,6 +114,11 @@ export function Layout() {
               {t('nav.network')}
             </Item>
           )}
+          {me.capabilities.admin && (
+            <Item to="/server" icon="server">
+              {t('nav.server')}
+            </Item>
+          )}
         </nav>
         {data && data.nodes.length > 0 && (
           <>
@@ -137,10 +142,10 @@ export function Layout() {
             <span className="avatar" aria-hidden="true">
               {initials(me.userid)}
             </span>
-            <span className="label who">
+            <Link to="/account" className="label who" title={t('nav.account')}>
               <span className="ellipsis strong">{me.userid}</span>
               <span className="ellipsis muted">{t(me.capabilities.admin ? 'nav.role_admin' : 'nav.role_user')}</span>
-            </span>
+            </Link>
             <button type="button" className="icon-button ghost" onClick={logout} aria-label={t('nav.logout')} title={t('nav.logout')}>
               <Icon name="logout" />
             </button>

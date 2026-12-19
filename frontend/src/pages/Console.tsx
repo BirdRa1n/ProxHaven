@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api, guestPath } from '../api/client';
 import { useOverview } from '../api/live';
-import type { GuestKind, GuestRef } from '../api/types';
+import type { ConsoleGrant, GuestRef } from '../api/types';
 import type { ConsoleHandle } from '../console/protocol';
 import { useT } from '../i18n';
 import { Button, Problem } from '../ui';
@@ -25,7 +25,8 @@ function socketUrl(id: string) {
 // Cada programa de console é baixado só quando usado.
 const load = (type: 'term' | 'vnc') => (type === 'term' ? import('../console/term') : import('../console/vnc'));
 
-function useConsole(node: string, kind: GuestKind, vmid: number) {
+/** `ask` pede o acesso e precisa ser estável, com `useCallback`. */
+export function useConsole(type: 'term' | 'vnc', ask: () => Promise<ConsoleGrant>) {
   const target = useRef<HTMLDivElement>(null);
   const [handle, setHandle] = useState<ConsoleHandle | null>(null);
   const [status, setStatus] = useState<Status>('connecting');
@@ -38,9 +39,9 @@ function useConsole(node: string, kind: GuestKind, vmid: number) {
     const element = target.current!;
     const connect = async () => {
       // O acesso vale por poucos segundos: o programa é baixado antes de pedi-lo.
-      const module = await load(kind === 'lxc' ? 'term' : 'vnc');
+      const module = await load(type);
       if (!current) return;
-      const grant = await api.console({ node, kind, vmid });
+      const grant = await ask();
       if (!current) return;
       opened = module.open(element, {
         url: socketUrl(grant.id),
@@ -60,7 +61,7 @@ function useConsole(node: string, kind: GuestKind, vmid: number) {
       opened?.close();
       element.replaceChildren();
     };
-  }, [node, kind, vmid, attempt]);
+  }, [type, ask, attempt]);
 
   const reconnect = () => {
     setStatus('connecting');
@@ -75,7 +76,10 @@ function ConsoleView(guest: GuestRef) {
   const t = useT();
   const { node, kind, vmid } = guest;
   const { data } = useOverview();
-  const { target, handle, status, error, reconnect } = useConsole(node, kind, vmid);
+  const { target, handle, status, error, reconnect } = useConsole(
+    kind === 'lxc' ? 'term' : 'vnc',
+    useCallback(() => api.console({ node, kind, vmid }), [node, kind, vmid]),
+  );
   const name = data?.guests.find((g) => g.node === node && g.vmid === vmid)?.name ?? String(vmid);
   return (
     <>

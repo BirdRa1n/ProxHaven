@@ -1,4 +1,5 @@
 import type { NetReply, NetworkRequest, NetworkView } from './network-types';
+import type { LoginEntry } from './tools-types';
 import type {
   ConsoleGrant,
   GuestPage,
@@ -38,20 +39,44 @@ export function handleExpired(handler: () => void) {
   onExpired = handler;
 }
 
-interface Options {
+export interface Options {
   body?: unknown;
+  /** Conteúdo enviado como está, no lugar de `body`. */
+  raw?: Blob | string;
+  headers?: Record<string, string>;
   /** Atualização automática: não prolonga a sessão de quem se afastou. */
   background?: boolean;
 }
 
-async function request<T>(method: string, path: string, { body, background }: Options = {}): Promise<T> {
-  const headers: Record<string, string> = {};
+const refuse = () => Promise.reject(new ApiError('auth.locked'));
+let onLocked: () => Promise<void> = refuse;
+
+/** Chamado quando uma área sensível pede senha e código de novo. A promessa termina com a área liberada. */
+export function handleLocked(handler: (() => Promise<void>) | null) {
+  onLocked = handler ?? refuse;
+}
+
+/** Com a área bloqueada, pede a liberação e repete o pedido uma vez. */
+export async function request<T>(method: string, path: string, options: Options = {}): Promise<T> {
+  try {
+    return await send<T>(method, path, options);
+  } catch (error) {
+    // Uma atualização automática não abre janela no meio do que a pessoa está fazendo.
+    if (options.background || !(error instanceof ApiError && error.code === 'auth.locked')) throw error;
+    await onLocked();
+    return send<T>(method, path, options);
+  }
+}
+
+async function send<T>(method: string, path: string, { body, raw, headers: extra, background }: Options): Promise<T> {
+  const headers: Record<string, string> = { ...extra };
   if (method !== 'GET') headers['x-csrf-token'] = csrf;
   if (body !== undefined) headers['content-type'] = 'application/json';
+  if (raw !== undefined) headers['content-type'] = 'application/octet-stream';
   if (background) headers['x-proxhaven-background'] = '1';
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    response = await fetch(`/api${path}`, { method, headers, body: raw ?? (body === undefined ? undefined : JSON.stringify(body)) });
   } catch {
     throw new ApiError('offline');
   }
@@ -79,6 +104,8 @@ export const api = {
   login: (username: string, realm: string, password: string) =>
     request<{ totp: boolean }>('POST', '/auth/login', { body: { username, realm, password } }),
   totp: (code: string) => request<{ totp: boolean }>('POST', '/auth/totp', { body: { code } }),
+  unlock: (password: string, code: string) => request<void>('POST', '/auth/unlock', { body: { password, code } }),
+  logins: () => request<LoginEntry[]>('GET', '/auth/logins'),
   logout: () => request<void>('POST', '/auth/logout'),
   savePrefs: (language: string) => request<void>('PUT', '/prefs', { body: { language } }),
   guest: (g: GuestRef, options?: Options) => request<GuestPage>('GET', `/guests/${guestPath(g)}`, options),
@@ -95,6 +122,7 @@ export const api = {
   taskLog: (id: string, start: number) =>
     request<LogLine[]>('GET', `/tasks/${encodeURIComponent(id)}/log?start=${start}`, { background: true }),
   console: (g: GuestRef) => request<ConsoleGrant>('POST', `/guests/${guestPath(g)}/console`),
+  nodeConsole: (node: string) => request<ConsoleGrant>('POST', `/nodes/${encodeURIComponent(node)}/console`),
   network: (options?: Options) => request<NetworkView>('GET', '/network', options),
   /** Leituras automáticas, como acompanhar uma tarefa, passam `background` para não estender a sessão. */
   changeNetwork: (body: NetworkRequest, { background = false } = {}) =>

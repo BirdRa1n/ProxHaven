@@ -17,8 +17,10 @@ import { COLORS } from '../ui/colors';
 import { isGuestKind } from './guestKind';
 import { openPorts } from './Machines';
 import { PowerButtons, PowerStatus, usePower } from './Power';
+import { GuestTabs } from './GuestTabs';
 import { GuestNetwork } from './network/GuestNetwork';
 import { Removed } from './Removed';
+import { UsageCards } from './Usage';
 import { webAddress } from './webAddress';
 
 export function Guest() {
@@ -84,6 +86,7 @@ function GuestView({ node, kind, vmid }: GuestRef) {
         )}
       </header>
       <PowerStatus state={power.state} />
+      <GuestTabs guest={guest} />
       <div className="row">
         <AddressCard guest={guest} ip={live?.ip ?? page.detail.ip} page={page} external={data?.external ?? null} />
         <div className="stack wide">
@@ -104,6 +107,7 @@ function GuestView({ node, kind, vmid }: GuestRef) {
           )}
         </ChartCard>
       </div>
+      {me.capabilities.admin && kind === 'lxc' && guest.running && <UsageCards place={vmid} />}
       <div className="row">
         <StoragesCard page={page} node={node} />
         <ChartCard title={t('metric.network')} icon="traffic" history={history}>

@@ -399,6 +399,66 @@ dialog > .list, dialog > .notice, dialog > .check { margin-bottom: 20px; }
 .console { flex: 1; min-height: 420px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: #000; overflow: hidden; display: flex; }
 .console > div { flex: 1; min-width: 0; }
 
+.console.tall { min-height: max(420px, calc(100dvh - 300px)); }
+.console:fullscreen { border: 0; border-radius: 0; }
+
+/* Arquivos */
+.files { position: relative; display: grid; gap: 14px; }
+.files > * { min-width: 0; }
+.files.over { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.files-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; font-family: var(--mono); font-size: 13px; }
+.crumbs a { padding: 4px 6px; border-radius: 6px; color: var(--muted); text-decoration: none; overflow-wrap: anywhere; }
+.crumbs a:hover { background: var(--raised); color: var(--text); }
+.crumbs a[aria-current] { color: var(--text); }
+.crumbs a:nth-child(n + 2)::before { content: '/'; margin-right: 8px; color: var(--faint); }
+.crumbs a:nth-child(2)::before { content: none; }
+.filter { max-width: 320px; min-height: 38px; font-size: 14px; }
+.file-table { min-width: 720px; }
+.file-table td:first-child { width: 45%; overflow-wrap: anywhere; }
+.file-name { display: inline-flex; align-items: center; gap: 10px; min-height: 28px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; text-decoration: none; overflow-wrap: anywhere; }
+.file-name.strong { font-weight: 500; }
+.file-name.muted { color: var(--muted); }
+a.file-name:hover, button.file-name:hover { text-decoration: underline; }
+.file-name .icon { flex: none; width: 16px; height: 16px; color: var(--muted); }
+a.file-name .icon { color: var(--accent-text); }
+.sub { display: block; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.mono { font-family: var(--mono); font-size: 13px; }
+.path { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.nowrap { white-space: nowrap; }
+.grow { flex: 1; min-width: 0; }
+.after { margin-top: 16px; }
+.space { display: grid; gap: 8px; font-size: 13px; }
+.uploads { display: grid; gap: 12px; padding: 12px 14px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--card-foot); }
+.uploads h3 { margin: 0; font-size: 14px; font-weight: 500; }
+.uploads .meter { margin-top: 6px; }
+dialog.wide { width: min(820px, calc(100vw - 24px)); }
+dialog.editor { width: min(1200px, calc(100vw - 24px)); height: calc(100dvh - 24px); }
+dialog.editor[open] { display: flex; flex-direction: column; gap: 12px; }
+dialog.editor > p { margin: 0; }
+dialog.editor > textarea { flex: 1; min-height: 160px; line-height: 1.55; resize: none; tab-size: 4; }
+dialog.editor > .dialog-actions, .dialog-actions { align-items: center; }
+dialog > form + form { padding-top: 16px; border-top: 1px solid var(--line); }
+dialog > form > .button { justify-self: start; }
+dialog > .facts { margin-top: 16px; }
+.bullets.numbered { list-style: decimal; display: grid; gap: 8px; margin-bottom: 20px; }
+.numbered li::marker { color: var(--muted); }
+
+/* Docker e rede do servidor */
+.docker-table { min-width: 860px; }
+.docker-table td { vertical-align: top; }
+.docker-table .sub { margin-top: 3px; }
+.docker-table .ports { max-width: 260px; font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.actions.tight { gap: 6px; justify-content: flex-end; flex-wrap: nowrap; }
+.actions.tight .button { min-height: 32px; padding: 0 10px; font-size: 13px; }
+.logs { max-height: 60dvh; margin: 16px 0 0; overflow: auto; }
+.inline-form { display: flex; flex-wrap: wrap; gap: 8px; }
+.inline-form input { flex: 1 1 240px; width: auto; min-height: 38px; font-size: 14px; }
+.inline-form + .notice { margin-top: 12px; }
+.trying .strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+.account a.who { color: inherit; text-decoration: none; }
+.account a.who:hover .strong { text-decoration: underline; }
+
 /* Só movimento, sem opacidade: o texto tem contraste total desde o primeiro quadro. */
 @keyframes rise { from { transform: translateY(10px); } }
 @keyframes reveal { from { clip-path: inset(0 100% 0 0); } }

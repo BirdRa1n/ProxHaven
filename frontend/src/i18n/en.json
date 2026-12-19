@@ -38,7 +38,8 @@
     "alerts_count_other": "Alerts, {{count}} new",
     "role_admin": "Administrator",
     "role_user": "Proxmox user",
-    "account": "Account"
+    "account": "Account",
+    "server": "Server"
   },
   "login": {
     "title": "Sign in to ProxHaven",
@@ -195,7 +196,10 @@
     "this_storage": "used by this machine",
     "disk_unknown": "Not reported by Proxmox",
     "removed": "This machine no longer exists in Proxmox.",
-    "back": "Back to machines"
+    "back": "Back to machines",
+    "tabs": "Container pages",
+    "overview": "Overview",
+    "start_first": "The container is stopped. Start it to open this page."
   },
   "action": {
     "start": "Start",
@@ -282,7 +286,9 @@
       "invalid": "Wrong user name or password.",
       "totp_invalid": "Wrong or expired code.",
       "rate_limited": "Too many attempts. Wait 10 minutes and try again.",
-      "expired": "Your session ended. Sign in again."
+      "expired": "Your session ended. Sign in again.",
+      "locked": "This area is locked. Confirm your password and code to continue.",
+      "tfa_required": "Your account needs two-step verification to open this area."
     },
     "csrf": {
       "invalid": "The panel did not recognize this request. Reload the page."
@@ -366,7 +372,52 @@
           "command": "A command failed on the machine. To see why, run this on the server: journalctl -u proxhaven-helper",
           "vps_reinstalled": "This VPS no longer has the tunnel the panel knows, as happens after a reinstall. Remove it from the panel and add it again."
         }
+      },
+      "hostnet": {
+        "invalid": {
+          "unsupported": "The interface uses options that ProxHaven does not edit.",
+          "address": "The address does not work for a server. Check the number and the network size.",
+          "gateway": "The gateway must be on the same network as the address and different from it.",
+          "gateway_taken": "Another interface already has a gateway. The server can only have one.",
+          "port": "This interface is part of a bridge. Configure the bridge instead.",
+          "in_use": "Machines are connected to this bridge. Stop them before disabling it."
+        }
       }
+    },
+    "tools": {
+      "root_only": "Only the root@pam account can manage the server itself. Sign in with it to use this page.",
+      "offline": "The tools service did not answer. Check proxhaven-tools on the server.",
+      "guest_stopped": "The container is stopped or runs on another server.",
+      "privileged": "This container is privileged. For safety, ProxHaven does not open its files: use the console."
+    },
+    "files": {
+      "invalid_path": "This name or path is not valid.",
+      "not_found": "This item no longer exists.",
+      "denied": "The system does not allow access to this item.",
+      "exists": "An item with this name already exists.",
+      "not_folder": "This path is not a folder.",
+      "is_folder": "There is already a folder with this name.",
+      "too_large": "The file is too large to open here. Download it.",
+      "binary": "This file is not text. Download it to open it.",
+      "changed": "The file changed on the server after you opened it.",
+      "other_disk": "Items cannot be moved between different disks. Download and upload it again.",
+      "no_space": "There is no free space on this disk.",
+      "read_only": "This location is read-only.",
+      "special": "This item is a system device or channel, not a file.",
+      "failed": "The system could not do this."
+    },
+    "docker": {
+      "missing": "Docker is not running in this container.",
+      "failed": "Docker refused the operation.",
+      "busy": "An image is already being downloaded in this container."
+    },
+    "hostnet": {
+      "invalid": "This configuration cannot be applied. Nothing was changed.",
+      "changed": "The server network changed while you were editing. Close and open it again.",
+      "pending": "A network change is already waiting for confirmation.",
+      "expired": "Time ran out and the previous configuration was restored.",
+      "unsupported": "This interface uses options that ProxHaven does not edit. Change it in the official panel.",
+      "failed": "The server could not apply the network. The previous configuration was kept."
     }
   },
   "protocol": {
@@ -765,5 +816,224 @@
     "machines": "Machines",
     "empty": "Nothing matches “{{query}}”.",
     "keys": "Enter to open · Esc to close"
+  },
+  "lock": {
+    "title": "Protected area",
+    "hint": "Confirm it is you to continue. This area stays open for 15 minutes after the last use.",
+    "password": "Password for {{user}}",
+    "code_hint": "Proxmox does not accept the same code twice. If you just used one to sign in, wait for the next one.",
+    "submit": "Unlock",
+    "missing": "The account {{user}} does not have two-step verification yet, and this area only opens with it. Set it up in the official Proxmox panel:",
+    "step": {
+      "open": "Open Datacenter > Permissions > Two Factor.",
+      "add": "Click Add > TOTP, choose {{user}} and scan the QR code with your authenticator app.",
+      "recovery": "Click Add > Recovery Keys and keep the keys somewhere other than the server. You will need them if you lose your phone.",
+      "back": "Come back here and try again."
+    }
+  },
+  "server": {
+    "intro": "Terminal, files, disks and network of the Proxmox server itself.",
+    "usage": "Disks and traffic",
+    "terminal": "Terminal",
+    "files": "Files",
+    "interfaces": "Network interfaces",
+    "full_screen": "Full screen",
+    "admin_only": "Only Proxmox administrators can open this area.",
+    "root_hint": "The server terminal, files and interfaces appear only for the root@pam account."
+  },
+  "account": {
+    "logins": "Recent sign-ins",
+    "hint": "Not you? Change your password in the official Proxmox panel.",
+    "when": "When",
+    "address": "IP address"
+  },
+  "usage": {
+    "disks": "Disks",
+    "interfaces": "Network interfaces",
+    "since_boot": "Traffic since startup",
+    "up": "Up",
+    "down": "Down",
+    "no_address": "No address",
+    "traffic": "{{received}} received, {{sent}} sent"
+  },
+  "files": {
+    "title": "Files",
+    "path": "Open folder",
+    "root": "Root folder",
+    "upload": "Upload files",
+    "new_folder": "New folder",
+    "new_file": "New file",
+    "create": "Create",
+    "trash": "Trash",
+    "filter": "Filter this folder",
+    "no_match": "Nothing in this folder matches “{{text}}”.",
+    "empty": "This folder is empty.",
+    "up": "Parent folder",
+    "name": "Name",
+    "size": "Size",
+    "modified": "Modified",
+    "owner": "Owner",
+    "mode": "Permissions",
+    "mode_hint": "As in chmod, for example 644 or 755.",
+    "change_mode": "Change permissions",
+    "actions": "Actions",
+    "actions_of": "Actions for {{name}}",
+    "link_to": "Link to {{target}}",
+    "move_to": "Name and folder",
+    "move_hint": "Change the end to rename it, or the beginning to move it.",
+    "move": "Rename or move",
+    "to_trash": "Move to trash",
+    "download": "Download",
+    "free": "{{free}} free of {{total}}",
+    "drop": "Drag files here to upload them.",
+    "no_folders": "Folders cannot be dragged in. Create the folder here and upload its files, or upload an archive.",
+    "read_only": "Read-only",
+    "read_only_file": "This file is read-only here.",
+    "mixed_lines": "This file mixes two kinds of line endings, and saving would change lines you did not touch. Download it to edit.",
+    "truncated": "This folder has too many items. Only {{count}} are shown.",
+    "content_of": "Contents of {{name}}",
+    "saving": "Saving",
+    "saved": "Saved. The previous version is in the trash.",
+    "unsaved": "Unsaved changes",
+    "discard_title": "Discard changes?",
+    "discard_text": "Your changes to {{name}} have not been saved.",
+    "discard": "Discard",
+    "use_theirs": "Open the current version and lose mine",
+    "use_mine": "Save mine over it",
+    "trash_hint": "Each disk has its own trash. This one belongs to the disk of the open folder. It keeps using space until you empty it.",
+    "trash_empty": "The trash is empty.",
+    "previous": "Previous version",
+    "restore": "Restore",
+    "restore_name": "Restore {{name}}",
+    "restore_to": "Restore to",
+    "restore_previous": "The current file stays where it is, and the previous version comes back under this name.",
+    "purge": "Delete permanently",
+    "purge_name": "Delete {{name}} permanently",
+    "purge_title": "Delete {{name}} permanently?",
+    "purge_text": "This cannot be undone.",
+    "empty_trash": "Empty trash",
+    "empty_trash_title": "Empty the trash?",
+    "uploads": "Uploads",
+    "keep_open": "Stay on this page until it finishes.",
+    "clear_uploads": "Clear list",
+    "cancel_upload": "Cancel upload of {{name}}",
+    "replace": "Replace",
+    "skip": "Skip",
+    "upload_state": {
+      "waiting": "Waiting",
+      "sending": "Uploading · {{percent}} · {{size}}",
+      "done": "Uploaded",
+      "exists": "A file with this name already exists",
+      "failed": "Not uploaded",
+      "canceled": "Canceled"
+    }
+  },
+  "docker": {
+    "title": "Docker",
+    "version": "Docker {{version}}",
+    "containers": "Docker containers",
+    "no_containers": "No Docker containers here.",
+    "name": "Name",
+    "project": "Project {{name}}",
+    "traffic": "Network (received / sent)",
+    "ports": "Ports",
+    "state": {
+      "running": "Running",
+      "exited": "Stopped",
+      "created": "Created",
+      "paused": "Paused",
+      "restarting": "Restarting",
+      "dead": "Dead",
+      "removing": "Removing"
+    },
+    "start": "Start",
+    "start_name": "Start {{name}}",
+    "restart": "Restart",
+    "restart_name": "Restart {{name}}",
+    "stop": "Stop",
+    "stop_name": "Stop {{name}}",
+    "logs": "Logs",
+    "logs_name": "Logs of {{name}}",
+    "no_logs": "No lines yet.",
+    "reload": "Refresh",
+    "stop_title": "Stop {{name}}?",
+    "stop_text": "The service is unavailable until it is started again.",
+    "images": "Images",
+    "no_images": "No images downloaded.",
+    "image_name": "Image name",
+    "pull": "Download image",
+    "update": "Update",
+    "update_name": "Update {{name}}",
+    "remove_name": "Remove {{name}}",
+    "created": "Created",
+    "used_by": "Used by",
+    "nobody": "No containers",
+    "containers_count_one": "{{count}} container",
+    "containers_count_other": "{{count}} containers",
+    "unnamed": "unnamed",
+    "remove_title": "Remove {{name}}?",
+    "remove_text": "To use this image again, you will have to download it.",
+    "prune": "Remove unused",
+    "prune_title": "Remove unused images?",
+    "prune_text": "This removes every image that no container uses, not even a stopped one.",
+    "freed": "Space freed: {{size}}",
+    "pull_state": {
+      "running": "Downloading {{image}}",
+      "done": "{{image}} downloaded",
+      "failed": "Could not download {{image}}"
+    },
+    "recreate": "Existing containers keep the old version until they are recreated, for example with docker compose up -d.",
+    "disk": "Space used by Docker",
+    "reclaimable": "{{size}}, {{free}} can be freed",
+    "disk_kind": {
+      "images": "Images",
+      "containers": "Containers",
+      "local_volumes": "Volumes",
+      "build_cache": "Build cache"
+    }
+  },
+  "hostnet": {
+    "intro": "These are the interfaces declared in /etc/network/interfaces.",
+    "empty": "No interfaces declared in the file.",
+    "main": "Main connection",
+    "edit": "Edit",
+    "edit_name": "Edit {{name}}",
+    "kind": "Type",
+    "kinds": {
+      "bridge": "Bridge",
+      "bond": "Bond",
+      "vlan": "VLAN",
+      "physical": "Network card"
+    },
+    "ports": "Ports",
+    "at_boot": "Enabled",
+    "enabled": "Interface enabled",
+    "addresses": "Current addresses",
+    "via": "Gateway {{gateway}}",
+    "mode": {
+      "off": "Off",
+      "dhcp": "Dynamic (DHCP)",
+      "auto": "Automatic, from the router",
+      "static": "Static",
+      "custom": "Custom configuration"
+    },
+    "custom_hint": "This interface uses options that ProxHaven does not edit, so it cannot break them. Change it in the official panel.",
+    "address_of": "{{name}} address",
+    "gateway_of": "{{name}} gateway",
+    "example": "Including the network size, like {{value}}",
+    "optional_example": "Optional, like {{value}}",
+    "main_warning": "The server reaches the internet through this interface. A wrong value leaves the panel and the machines offline until the change is undone.",
+    "dhcp_warning": "With DHCP the address can change. Reserve it on the router. Proxmox also keeps the current address in /etc/hosts, which is not changed in this case.",
+    "safety": "After applying, you have 2 minutes to confirm. Without confirmation, everything goes back to how it was.",
+    "apply": "Apply and test",
+    "trying_one": "Testing the change to {{name}}. It will be undone in {{count}} second.",
+    "trying_other": "Testing the change to {{name}}. It will be undone in {{count}} seconds.",
+    "trying_hint": "If the network works, confirm to keep it.",
+    "new_address": "If this page stops responding, sign in again at {{url}} to confirm.",
+    "undoing": "Time is up. The previous configuration is being restored.",
+    "confirm": "Keep the change",
+    "undo": "Undo now",
+    "waiting": "No answer from the server. If the new network does not work, the previous one returns within 2 minutes.",
+    "pending_elsewhere": "A network change is waiting in the official Proxmox panel. Apply or discard it there before changing anything here."
   }
 }

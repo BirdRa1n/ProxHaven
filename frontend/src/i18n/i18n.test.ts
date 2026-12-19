@@ -39,7 +39,9 @@ test('every_error_code_is_translated', () => {
   const contract = readFileSync('../crates/protocol/src/network.rs', 'utf8');
   const network = [...contract.matchAll(/"(network\.[a-z_]+)"/g)].map((m) => m[1]!);
   expect(network.length).toBeGreaterThanOrEqual(25);
-  for (const code of [...codes, ...network, 'offline']) {
+  const tools = [...readFileSync('../crates/protocol/src/tools.rs', 'utf8').matchAll(/=> "([a-z]+\.[a-z_]+)"/g)].map((m) => m[1]!);
+  expect(tools.length).toBeGreaterThanOrEqual(25);
+  for (const code of [...codes, ...network, ...tools, 'offline']) {
     for (const [language, texts] of Object.entries(all)) {
       expect(texts[`errors.${code}`], `${language} ${code}`).toBeTruthy();
     }

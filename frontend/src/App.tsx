@@ -6,8 +6,11 @@ import { SessionContext } from './api/session';
 import type { Me } from './api/types';
 import { type Language, setLanguage, useT } from './i18n';
 import { Layout } from './Layout';
+import { Account } from './pages/Account';
 import { Console } from './pages/Console';
+import { Docker } from './pages/Docker';
 import { Guest } from './pages/Guest';
+import { GuestArea } from './pages/GuestTabs';
 import { Home } from './pages/Home';
 import { Login } from './pages/Login';
 import { Machines } from './pages/Machines';
@@ -17,7 +20,11 @@ import { Ports } from './pages/network/Ports';
 import { Takeover } from './pages/network/Takeover';
 import { Vps } from './pages/network/Vps';
 import { VpsDetail } from './pages/network/VpsDetail';
+import { ServerArea, ServerFiles, ServerTerminal, ServerUsage } from './pages/server/ServerArea';
+import { HostNetwork } from './pages/server/HostNetwork';
+import { FileManager } from './files/FileManager';
 import { Loading, Problem } from './ui';
+import { Unlock } from './ui/Unlock';
 
 type Status = { kind: 'loading' } | { kind: 'login'; expired: boolean } | { kind: 'failed'; error: unknown } | { kind: 'ready'; me: Me };
 
@@ -75,6 +82,16 @@ export function App() {
               <Route path="machines" element={<Machines />} />
               <Route path="machines/:node/:kind/:vmid" element={<Guest />} />
               <Route path="machines/:node/:kind/:vmid/console" element={<Console />} />
+              <Route path="machines/:node/lxc/:vmid/files" element={<GuestArea>{(g) => <FileManager place={g.vmid} />}</GuestArea>} />
+              <Route path="machines/:node/lxc/:vmid/docker" element={<GuestArea>{(g) => <Docker vmid={g.vmid} />}</GuestArea>} />
+              <Route path="account" element={<Account />} />
+              <Route path="server" element={<ServerArea />}>
+                <Route index element={<Navigate to="/server/usage" replace />} />
+                <Route path="usage" element={<ServerUsage />} />
+                <Route path="terminal" element={<ServerTerminal />} />
+                <Route path="files" element={<ServerFiles />} />
+                <Route path="interfaces" element={<HostNetwork />} />
+              </Route>
               <Route path="network" element={<NetworkArea />}>
                 <Route index element={<Navigate to="/network/ports" replace />} />
                 <Route path="ports" element={<Ports />} />
@@ -87,6 +104,7 @@ export function App() {
               <Route path="*" element={<Missing />} />
             </Route>
           </Routes>
+          <Unlock />
         </BrowserRouter>
       </LiveProvider>
     </SessionContext.Provider>

@@ -8,8 +8,11 @@ export function mockApi(routes: Record<string, Handler>) {
   const calls: { key: string; body: unknown; headers: Headers }[] = [];
   vi.stubGlobal('fetch', async (path: string, init: RequestInit = {}) => {
     const key = `${init.method ?? 'GET'} ${path}`;
-    const body = init.body ? JSON.parse(String(init.body)) : undefined;
-    calls.push({ key, body, headers: new Headers(init.headers) });
+    const headers = new Headers(init.headers);
+    const op = headers.get('x-proxhaven-op');
+    // No envio de conteúdo, o teste vê a operação e o conteúdo juntos.
+    const body = op ? { ...JSON.parse(op), content: init.body } : init.body ? JSON.parse(String(init.body)) : undefined;
+    calls.push({ key, body, headers });
     const reply = (await routes[key]?.(body)) ?? { status: 404, body: { code: 'not_found' } };
     const status = reply.status ?? 200;
     return new Response(status === 204 ? null : JSON.stringify(reply.body ?? null), { status, headers: { date: new Date().toUTCString(), ...reply.headers } });
@@ -45,4 +48,4 @@ export class FakeEvents extends EventTarget {
   }
 }
 
-export const ME = { userid: 'admin@pve', csrf: 'token', language: null, capabilities: { admin: true } };
+export const ME = { userid: 'admin@pve', csrf: 'token', language: null, capabilities: { admin: true, root: true } };

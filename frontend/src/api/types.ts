@@ -124,7 +124,8 @@ export interface Me {
   userid: string;
   csrf: string;
   language: string | null;
-  capabilities: { admin: boolean };
+  /** `root`: a conta é `root@pam`, a única que mexe no próprio servidor. */
+  capabilities: { admin: boolean; root: boolean };
 }
 
 export interface Realm {

@@ -48,6 +48,7 @@ export function Search({ onClose }: { onClose: () => void }) {
   const entries = useMemo<Entry[]>(() => {
     const page = (id: string, icon: IconName, label: string, to: string): Entry => ({ id, icon, label, to, group: 'pages', detail: to, haystack: normalize(label) });
     const network = (key: string) => `${t('nav.network')} · ${t(`net.${key}`)}`;
+    const server = (key: string) => `${t('nav.server')} · ${t(`server.${key}`)}`;
     const pages: Entry[] = [
       page('home', 'home', t('nav.home'), '/'),
       page('machines', 'machines', t('nav.machines'), '/machines'),
@@ -56,8 +57,17 @@ export function Search({ onClose }: { onClose: () => void }) {
             page('ports', 'network', network('ports'), '/network/ports'),
             page('vps', 'server', network('vps'), '/network/vps'),
             page('cloudflare', 'globe', network('cloudflare'), '/network/cloudflare'),
+            page('usage', 'bars', server('usage'), '/server/usage'),
           ]
         : []),
+      ...(me.capabilities.root
+        ? [
+            page('terminal', 'terminal', server('terminal'), '/server/terminal'),
+            page('files', 'folder', server('files'), '/server/files'),
+            page('interfaces', 'network', server('interfaces'), '/server/interfaces'),
+          ]
+        : []),
+      page('account', 'key', t('nav.account'), '/account'),
     ];
     const machines: Entry[] = (data?.guests ?? []).map((g) => {
       const detail = `${kindLabel(g.kind)} ${g.vmid} · ${g.node}`;
@@ -73,7 +83,7 @@ export function Search({ onClose }: { onClose: () => void }) {
       };
     });
     return [...pages, ...machines];
-  }, [t, me.capabilities.admin, data?.guests]);
+  }, [t, me.capabilities.admin, me.capabilities.root, data?.guests]);
 
   const words = normalize(query).split(/\s+/).filter(Boolean);
   const found = entries.filter((e) => words.every((w) => e.haystack.includes(w)));

@@ -38,7 +38,8 @@
     "alerts_count_other": "Avisos, {{count}} novos",
     "role_admin": "Administrador",
     "role_user": "Usuário do Proxmox",
-    "account": "Conta"
+    "account": "Conta",
+    "server": "Servidor"
   },
   "login": {
     "title": "Entrar no ProxHaven",
@@ -195,7 +196,10 @@
     "this_storage": "usado por esta máquina",
     "disk_unknown": "O Proxmox não informa",
     "removed": "Esta máquina não existe mais no Proxmox.",
-    "back": "Voltar para as máquinas"
+    "back": "Voltar para as máquinas",
+    "tabs": "Telas do container",
+    "overview": "Visão geral",
+    "start_first": "O container está desligado. Ligue-o para abrir esta tela."
   },
   "action": {
     "start": "Ligar",
@@ -282,7 +286,9 @@
       "invalid": "Usuário ou senha incorretos.",
       "totp_invalid": "Código incorreto ou vencido.",
       "rate_limited": "Muitas tentativas. Aguarde 10 minutos e tente de novo.",
-      "expired": "Sua sessão terminou. Entre de novo."
+      "expired": "Sua sessão terminou. Entre de novo.",
+      "locked": "Esta área está bloqueada. Confirme sua senha e o código para continuar.",
+      "tfa_required": "Sua conta precisa de verificação em duas etapas para abrir esta área."
     },
     "csrf": {
       "invalid": "O painel não reconheceu este pedido. Recarregue a página."
@@ -366,7 +372,52 @@
           "command": "Um comando falhou na máquina. Para ver o motivo, rode no servidor: journalctl -u proxhaven-helper",
           "vps_reinstalled": "Esta VPS não tem mais o túnel que o painel conhece, como acontece depois de uma reinstalação. Remova-a do painel e adicione de novo."
         }
+      },
+      "hostnet": {
+        "invalid": {
+          "unsupported": "A interface usa opções que o ProxHaven não edita.",
+          "address": "O endereço não serve para um servidor. Confira o número e o tamanho da rede.",
+          "gateway": "O gateway precisa estar na mesma rede do endereço e ser diferente dele.",
+          "gateway_taken": "Outra interface já tem gateway. O servidor só pode ter um.",
+          "port": "Esta interface faz parte de uma ponte. Configure a ponte.",
+          "in_use": "Há máquinas ligadas a esta ponte. Desligue-as antes de desativá-la."
+        }
       }
+    },
+    "tools": {
+      "root_only": "Só a conta root@pam pode mexer no próprio servidor. Entre com ela para usar esta tela.",
+      "offline": "O serviço de ferramentas não respondeu. Verifique o proxhaven-tools no servidor.",
+      "guest_stopped": "O container está desligado ou fica em outro servidor.",
+      "privileged": "Este container é privilegiado. Por segurança, o ProxHaven não abre os arquivos dele: use o console."
+    },
+    "files": {
+      "invalid_path": "Este nome ou caminho não é válido.",
+      "not_found": "Este item não existe mais.",
+      "denied": "O sistema não permite mexer neste item.",
+      "exists": "Já existe um item com este nome.",
+      "not_folder": "Este caminho não é uma pasta.",
+      "is_folder": "Já existe uma pasta com este nome.",
+      "too_large": "O arquivo é grande demais para abrir aqui. Baixe-o.",
+      "binary": "Este arquivo não é texto. Baixe-o para abrir.",
+      "changed": "O arquivo mudou no servidor depois que você o abriu.",
+      "other_disk": "Não dá para mover entre discos diferentes. Baixe e envie de novo.",
+      "no_space": "Não há espaço livre neste disco.",
+      "read_only": "Este lugar é só para leitura.",
+      "special": "Este item é um dispositivo ou canal do sistema, e não um arquivo.",
+      "failed": "O sistema não conseguiu fazer isso."
+    },
+    "docker": {
+      "missing": "Não há Docker em funcionamento neste container.",
+      "failed": "O Docker recusou a operação.",
+      "busy": "Já há uma imagem sendo baixada neste container."
+    },
+    "hostnet": {
+      "invalid": "Esta configuração não pode ser aplicada. Nada foi alterado.",
+      "changed": "A rede do servidor mudou enquanto você editava. Feche e abra de novo.",
+      "pending": "Já há uma mudança de rede esperando confirmação.",
+      "expired": "O prazo acabou, e a configuração anterior voltou.",
+      "unsupported": "Esta interface usa opções que o ProxHaven não edita. Mude-a pelo painel oficial.",
+      "failed": "O servidor não conseguiu aplicar a rede. A configuração anterior foi mantida."
     }
   },
   "protocol": {
@@ -765,5 +816,224 @@
     "machines": "Máquinas",
     "empty": "Nada encontrado para “{{query}}”.",
     "keys": "Enter para abrir · Esc para fechar"
+  },
+  "lock": {
+    "title": "Área protegida",
+    "hint": "Confirme que é você para continuar. Esta área fica liberada por 15 minutos depois do último uso.",
+    "password": "Senha de {{user}}",
+    "code_hint": "O Proxmox não aceita o mesmo código duas vezes. Se acabou de usar um para entrar, espere o próximo.",
+    "submit": "Liberar",
+    "missing": "A conta {{user}} ainda não tem verificação em duas etapas, e esta área só abre com ela. Cadastre no painel oficial do Proxmox:",
+    "step": {
+      "open": "Abra Datacenter > Permissions > Two Factor.",
+      "add": "Clique em Add > TOTP, escolha {{user}} e leia o código QR com o aplicativo autenticador.",
+      "recovery": "Clique em Add > Recovery Keys e guarde as chaves fora do servidor. Elas salvam você se perder o celular.",
+      "back": "Volte aqui e tente de novo."
+    }
+  },
+  "server": {
+    "intro": "Terminal, arquivos, discos e rede do próprio Proxmox.",
+    "usage": "Discos e tráfego",
+    "terminal": "Terminal",
+    "files": "Arquivos",
+    "interfaces": "Interfaces de rede",
+    "full_screen": "Tela cheia",
+    "admin_only": "Só administradores do Proxmox podem abrir esta área.",
+    "root_hint": "Terminal, arquivos e interfaces do servidor aparecem só para a conta root@pam."
+  },
+  "account": {
+    "logins": "Últimas entradas",
+    "hint": "Não reconhece uma delas? Troque a senha no painel oficial do Proxmox.",
+    "when": "Quando",
+    "address": "Endereço IP"
+  },
+  "usage": {
+    "disks": "Discos",
+    "interfaces": "Interfaces de rede",
+    "since_boot": "Tráfego desde que ligou",
+    "up": "Ativa",
+    "down": "Inativa",
+    "no_address": "Sem endereço",
+    "traffic": "{{received}} recebidos, {{sent}} enviados"
+  },
+  "files": {
+    "title": "Arquivos",
+    "path": "Pasta aberta",
+    "root": "Raiz",
+    "upload": "Enviar arquivos",
+    "new_folder": "Nova pasta",
+    "new_file": "Novo arquivo",
+    "create": "Criar",
+    "trash": "Lixeira",
+    "filter": "Filtrar esta pasta",
+    "no_match": "Nada nesta pasta combina com “{{text}}”.",
+    "empty": "Esta pasta está vazia.",
+    "up": "Pasta acima",
+    "name": "Nome",
+    "size": "Tamanho",
+    "modified": "Modificado",
+    "owner": "Dono",
+    "mode": "Permissões",
+    "mode_hint": "Como no chmod, por exemplo 644 ou 755.",
+    "change_mode": "Mudar permissões",
+    "actions": "Ações",
+    "actions_of": "Ações de {{name}}",
+    "link_to": "Atalho para {{target}}",
+    "move_to": "Nome e pasta",
+    "move_hint": "Mude o final para renomear, ou o começo para mover.",
+    "move": "Renomear ou mover",
+    "to_trash": "Mover para a lixeira",
+    "download": "Baixar",
+    "free": "{{free}} livres de {{total}}",
+    "drop": "Arraste arquivos para cá para enviar.",
+    "no_folders": "Pastas não podem ser arrastadas. Crie a pasta aqui e envie os arquivos dela, ou envie um arquivo compactado.",
+    "read_only": "Só leitura",
+    "read_only_file": "Este arquivo é só para leitura aqui.",
+    "mixed_lines": "Este arquivo mistura dois tipos de fim de linha, e salvar mudaria linhas que você não tocou. Baixe-o para editar.",
+    "truncated": "A pasta tem itens demais. Aparecem só {{count}}.",
+    "content_of": "Conteúdo de {{name}}",
+    "saving": "Salvando",
+    "saved": "Salvo. A versão anterior está na lixeira.",
+    "unsaved": "Há mudanças não salvas",
+    "discard_title": "Descartar as mudanças?",
+    "discard_text": "O que você mudou em {{name}} ainda não foi salvo.",
+    "discard": "Descartar",
+    "use_theirs": "Abrir a versão atual e perder a minha",
+    "use_mine": "Salvar a minha por cima",
+    "trash_hint": "Cada disco tem a própria lixeira. Esta é a do disco da pasta aberta. Ela continua ocupando espaço até ser esvaziada.",
+    "trash_empty": "A lixeira está vazia.",
+    "previous": "Versão anterior",
+    "restore": "Restaurar",
+    "restore_name": "Restaurar {{name}}",
+    "restore_to": "Restaurar em",
+    "restore_previous": "O arquivo atual fica onde está, e a versão anterior volta com este nome.",
+    "purge": "Apagar de vez",
+    "purge_name": "Apagar {{name}} de vez",
+    "purge_title": "Apagar {{name}} de vez?",
+    "purge_text": "Não dá para desfazer.",
+    "empty_trash": "Esvaziar lixeira",
+    "empty_trash_title": "Esvaziar a lixeira?",
+    "uploads": "Envios",
+    "keep_open": "Não saia desta tela até terminar.",
+    "clear_uploads": "Limpar lista",
+    "cancel_upload": "Cancelar o envio de {{name}}",
+    "replace": "Substituir",
+    "skip": "Não enviar",
+    "upload_state": {
+      "waiting": "Na fila",
+      "sending": "Enviando · {{percent}} · {{size}}",
+      "done": "Enviado",
+      "exists": "Já existe um arquivo com este nome",
+      "failed": "Não foi enviado",
+      "canceled": "Cancelado"
+    }
+  },
+  "docker": {
+    "title": "Docker",
+    "version": "Docker {{version}}",
+    "containers": "Containers Docker",
+    "no_containers": "Nenhum container Docker aqui.",
+    "name": "Nome",
+    "project": "Projeto {{name}}",
+    "traffic": "Rede (recebido / enviado)",
+    "ports": "Portas",
+    "state": {
+      "running": "Rodando",
+      "exited": "Parado",
+      "created": "Criado",
+      "paused": "Pausado",
+      "restarting": "Reiniciando",
+      "dead": "Com defeito",
+      "removing": "Removendo"
+    },
+    "start": "Iniciar",
+    "start_name": "Iniciar {{name}}",
+    "restart": "Reiniciar",
+    "restart_name": "Reiniciar {{name}}",
+    "stop": "Parar",
+    "stop_name": "Parar {{name}}",
+    "logs": "Logs",
+    "logs_name": "Logs de {{name}}",
+    "no_logs": "Nenhuma linha ainda.",
+    "reload": "Atualizar",
+    "stop_title": "Parar {{name}}?",
+    "stop_text": "O serviço fica fora do ar até ser iniciado de novo.",
+    "images": "Imagens",
+    "no_images": "Nenhuma imagem baixada.",
+    "image_name": "Nome da imagem",
+    "pull": "Baixar imagem",
+    "update": "Atualizar",
+    "update_name": "Atualizar {{name}}",
+    "remove_name": "Remover {{name}}",
+    "created": "Criada",
+    "used_by": "Usada por",
+    "nobody": "Nenhum container",
+    "containers_count_one": "{{count}} container",
+    "containers_count_other": "{{count}} containers",
+    "unnamed": "sem nome",
+    "remove_title": "Remover {{name}}?",
+    "remove_text": "Para usar esta imagem de novo, será preciso baixá-la.",
+    "prune": "Remover não usadas",
+    "prune_title": "Remover as imagens não usadas?",
+    "prune_text": "Saem todas as imagens que nenhum container usa, nem mesmo um parado.",
+    "freed": "Espaço liberado: {{size}}",
+    "pull_state": {
+      "running": "Baixando {{image}}",
+      "done": "{{image}} baixada",
+      "failed": "Não foi possível baixar {{image}}"
+    },
+    "recreate": "Os containers que já existem continuam na versão antiga até serem recriados, por exemplo com docker compose up -d.",
+    "disk": "Espaço usado pelo Docker",
+    "reclaimable": "{{size}}, dá para liberar {{free}}",
+    "disk_kind": {
+      "images": "Imagens",
+      "containers": "Containers",
+      "local_volumes": "Volumes",
+      "build_cache": "Cache de construção"
+    }
+  },
+  "hostnet": {
+    "intro": "Aparecem as interfaces declaradas em /etc/network/interfaces.",
+    "empty": "Nenhuma interface declarada no arquivo.",
+    "main": "Conexão principal",
+    "edit": "Editar",
+    "edit_name": "Editar {{name}}",
+    "kind": "Tipo",
+    "kinds": {
+      "bridge": "Ponte",
+      "bond": "Agregação",
+      "vlan": "VLAN",
+      "physical": "Placa de rede"
+    },
+    "ports": "Portas",
+    "at_boot": "Ativada",
+    "enabled": "Interface ativada",
+    "addresses": "Endereços agora",
+    "via": "Gateway {{gateway}}",
+    "mode": {
+      "off": "Desativado",
+      "dhcp": "Dinâmico (DHCP)",
+      "auto": "Automático, pelo roteador",
+      "static": "Fixo",
+      "custom": "Configuração própria"
+    },
+    "custom_hint": "Esta interface usa opções que o ProxHaven não edita, para não estragá-las. Mude-a pelo painel oficial.",
+    "address_of": "Endereço {{name}}",
+    "gateway_of": "Gateway {{name}}",
+    "example": "Com o tamanho da rede, como {{value}}",
+    "optional_example": "Opcional, como {{value}}",
+    "main_warning": "O servidor sai para a internet por esta interface. Um valor errado deixa o painel e as máquinas sem rede até a mudança voltar.",
+    "dhcp_warning": "Com DHCP o endereço pode mudar. Reserve-o no roteador. O Proxmox também guarda o endereço atual em /etc/hosts, que não é alterado neste caso.",
+    "safety": "Depois de aplicar, você tem 2 minutos para confirmar. Sem confirmação, tudo volta como estava.",
+    "apply": "Aplicar e testar",
+    "trying_one": "Testando a mudança em {{name}}. Ela volta em {{count}} segundo.",
+    "trying_other": "Testando a mudança em {{name}}. Ela volta em {{count}} segundos.",
+    "trying_hint": "Se a rede está funcionando, confirme para manter.",
+    "new_address": "Se esta tela parar de responder, entre de novo por {{url}} para confirmar.",
+    "undoing": "O prazo acabou. A configuração anterior está voltando.",
+    "confirm": "Manter a mudança",
+    "undo": "Desfazer agora",
+    "waiting": "Sem resposta do servidor. Se a nova rede não funcionar, a anterior volta em até 2 minutos.",
+    "pending_elsewhere": "Há uma mudança de rede esperando no painel oficial do Proxmox. Aplique-a ou descarte-a lá antes de mudar algo aqui."
   }
 }
