@@ -114,7 +114,7 @@ test('saved language wins and changing it is saved', async () => {
   });
   render(<App />);
   await screen.findByRole('navigation', { name: 'Menú principal' });
-  await userEvent.click(screen.getByRole('button', { name: /English/ }));
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Idioma' }), 'English');
   await screen.findByRole('navigation', { name: 'Main menu' });
   const saved = calls.find((c) => c.key === 'PUT /api/prefs');
   expect(saved?.body).toEqual({ language: 'en' });

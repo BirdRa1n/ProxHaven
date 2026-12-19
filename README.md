@@ -267,7 +267,15 @@ Found a vulnerability? Please follow the [security policy](SECURITY.md). The ful
   </tr>
   <tr>
     <td align="center"><sub>Machine page: address, exposure, configuration and power actions</sub></td>
-    <td align="center"><sub>The same dashboard on a phone</sub></td>
+    <td align="center"><sub>The same dashboard on a phone, with the bottom tab bar</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/assets/screenshots/login.png" alt="Sign-in screen: the form on the left and what the panel does on the right"></td>
+    <td width="50%" valign="top"><img src="docs/assets/screenshots/search.png" alt="Search opened with Ctrl K, listing pages and machines"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Sign in with your Proxmox account</sub></td>
+    <td align="center"><sub>Search with <kbd>Ctrl</kbd> <kbd>K</kbd>: any machine or screen</sub></td>
   </tr>
 </table>
 

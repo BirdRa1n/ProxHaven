@@ -173,7 +173,13 @@ data: {}
 
 ### `GET /api/nodes/{node}/history`
 
-24 hours of node samples from Proxmox RRD data.
+Node samples from Proxmox RRD data, at most 288 points (5-minute averages for one day).
+
+| Query | Values | Default |
+|---|---|---|
+| `range` | `day`, `week`, `month` | `day` (the last 24 hours) |
+
+Any other `range` is refused with `422 request.invalid` before Proxmox is called.
 
 ```json
 [{ "time": 1797553600, "cpu": 0.12, "mem": 19327352832, "net_in": 120400, "net_out": 80210 }]
@@ -202,7 +208,7 @@ The switch inspection report, read-only. Needs `Sys.Modify` on `/`.
 
 ### `GET /api/guests/{node}/{kind}/{vmid}/history`
 
-24 hours of samples, same shape as node history.
+Samples for one machine, same shape and same `range` parameter as node history. The dashboard uses it for the **Processor by machine** chart (24 h, 7 days or 30 days).
 
 ### `POST /api/guests/{node}/{kind}/{vmid}/power`
 

@@ -3,16 +3,63 @@ import i18next from 'i18next';
 import { ApiError } from '../api/client';
 import { currentLanguage, type Language, LANGUAGES, useT } from '../i18n';
 
-export function Logo() {
-  return <img src="/favicon.svg" alt="" width={34} height={34} />;
+export function Logo({ size = 34 }: { size?: number }) {
+  return <img src="/favicon.svg" alt="" width={size} height={size} />;
 }
 
-export function Card({ title, aside, children, className = '' }: { title: string; aside?: ReactNode; children: ReactNode; className?: string }) {
-  const id = useId();
+/** Ícones de traço, desenhados num quadro de 24 × 24. */
+export const ICONS = {
+  home: 'M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 4v3h6V4z',
+  machines: 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01',
+  network: 'M12 3v6M5 21v-5h14v5M12 9v7M9 3h6v6H9zM3 21h4M17 21h4',
+  cpu: 'M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2M6 6h12v12H6zM10 10h4v4h-4z',
+  memory: 'M3 8h18v8H3zM7 8v8M11 8v8M15 8v8M6 16v3M18 16v3',
+  traffic: 'M4 17 9 12l4 4 7-8M15 8h5v5',
+  clock: 'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
+  bars: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  terminal: 'M4 5h16v14H4zM8 10l3 2-3 2M13 15h3',
+  globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
+  warning: 'M12 4 3 20h18zM12 10v4M12 17h.01',
+  check: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12l3 3 5-6',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
+  logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
+  panel: 'M4 5h16v14H4zM9.5 5v14',
+  chevron: 'M7 10l5 5 5-5',
+  lines: 'M4 18l5-6 4 3 7-9M4 20h16',
+  areas: 'M4 20V14l5-5 4 3 7-6v14z',
+  lock: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
+  console: 'M4 5h16v14H4zM8 10l3 2-3 2',
+  power: 'M12 3v9M6.5 6.5a7.5 7.5 0 1 0 11 0',
+  arrow: 'M5 12h14M13 6l6 6-6 6',
+  server: 'M5 4h14v7H5zM5 13h14v7H5zM8 7.5h.01M8 16.5h.01',
+  shield: 'M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6zM9 12l2 2 4-4',
+  key: 'M14 4a6 6 0 1 1-4.9 9.5L4 18.6V21h3v-2h2v-2h2l1.2-1.2A6 6 0 0 1 14 4zM16 8h.01',
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, className }: { name: IconName; className?: string }) {
   return (
-    <section className={`card ${className}`} aria-labelledby={id}>
+    <svg viewBox="0 0 24 24" className={`icon ${className ?? ''}`} aria-hidden="true">
+      <path d={ICONS[name]} />
+    </svg>
+  );
+}
+
+export function Card({ title, icon, aside, children, className = '', id }: { title: string; icon?: IconName; aside?: ReactNode; children: ReactNode; className?: string; id?: string }) {
+  const titleId = useId();
+  return (
+    <section className={`card ${className}`} aria-labelledby={titleId} id={id}>
       <div className="card-head">
-        <h2 id={id}>{title}</h2>
+        <h2 id={titleId}>
+          {icon && (
+            <span className="icon-box" aria-hidden="true">
+              <Icon name={icon} />
+            </span>
+          )}
+          {title}
+        </h2>
         {aside}
       </div>
       {children}
@@ -188,26 +235,35 @@ export function Loading() {
   );
 }
 
-const NAMES: Record<Language, [string, string]> = {
-  'pt-BR': ['PT', 'Português (Brasil)'],
-  en: ['EN', 'English'],
-  es: ['ES', 'Español'],
-};
+/** Cada idioma escrito nele mesmo. */
+const NAMES: Record<Language, string> = { 'pt-BR': 'Português', en: 'English', es: 'Español' };
 
+/** Seletor nativo: no celular abre a lista do próprio sistema. */
 export function LanguagePicker({ onChange }: { onChange: (language: Language) => void }) {
   const t = useT();
   return (
-    <div className="languages" role="group" aria-label={t('nav.language')}>
-      {LANGUAGES.map((language) => (
-        <button
-          key={language}
-          type="button"
-          lang={language}
-          aria-pressed={currentLanguage() === language}
-          onClick={() => onChange(language)}
-        >
-          {NAMES[language][0]}
-          <span className="sr-only">{NAMES[language][1]}</span>
+    <label className="language">
+      <span className="sr-only">{t('nav.language')}</span>
+      <Icon name="globe" />
+      <select value={currentLanguage()} onChange={(e) => onChange(e.target.value as Language)}>
+        {LANGUAGES.map((language) => (
+          <option key={language} value={language} lang={language}>
+            {NAMES[language]}
+          </option>
+        ))}
+      </select>
+      <Icon name="chevron" className="chevron" />
+    </label>
+  );
+}
+
+/** Grupo de botões em que só um fica marcado, como o período de um gráfico. */
+export function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string; icon?: IconName }[]; onChange: (value: T) => void }) {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.value} type="button" aria-pressed={o.value === value} aria-label={o.icon ? o.label : undefined} title={o.icon ? o.label : undefined} onClick={() => onChange(o.value)}>
+          {o.icon ? <Icon name={o.icon} /> : o.label}
         </button>
       ))}
     </div>

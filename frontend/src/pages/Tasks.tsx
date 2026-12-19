@@ -103,9 +103,24 @@ export function TaskTerminal({ node, guests, className }: { node: string; guests
   const state = (task: TaskEntry): [string, string] =>
     task.running ? ['running', t('task.running')] : task.ok ? ['ok', t('task.ok')] : ['failed', t('task.failed')];
   const now = Date.now() / 1000;
+  const busy = tasks?.filter((x) => x.running).length ?? 0;
 
   return (
-    <Card title={t('task.title')} className={`terminal ${className ?? ''}`} aside={<span className="muted">{t('home.server', { name: node })}</span>}>
+    <Card
+      title={t('task.title')}
+      icon="terminal"
+      className={`terminal ${className ?? ''}`}
+      aside={
+        busy > 0 ? (
+          <span className="running-now">
+            <span className="dot busy" aria-hidden="true" />
+            {t('task.running_count', { count: busy })}
+          </span>
+        ) : (
+          <span className="muted">{t('home.server', { name: node })}</span>
+        )
+      }
+    >
       {tasks == null ? (
         <p className="muted empty">{failed ? t('task.failed_load') : t('app.loading')}</p>
       ) : tasks.length === 0 ? (

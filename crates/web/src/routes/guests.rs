@@ -6,7 +6,7 @@ use axum::extract::{ConnectInfo, FromRequestParts, Path, Query, State};
 use axum::http::request::Parts;
 use pve_client::{
     Guest, GuestDetail, GuestKind, GuestRef, LogLine, PowerAction, PveError, Sample, Storage, TaskEntry, TaskStatus,
-    Upid,
+    Timeframe, Upid,
 };
 use serde::{Deserialize, Serialize};
 
@@ -67,23 +67,38 @@ pub async fn show(
     Ok(Json(GuestPage { guest, detail, storages, can }))
 }
 
+/// `?range=day|week|month`; sem ele, as últimas 24 horas.
+#[derive(Deserialize)]
+pub struct HistoryQuery {
+    #[serde(default)]
+    range: Timeframe,
+}
+
+fn timeframe(query: Result<Query<HistoryQuery>, QueryRejection>) -> Result<Timeframe, ApiError> {
+    query.map(|Query(q)| q.range).map_err(|_| ApiError::INVALID_REQUEST)
+}
+
 pub async fn history(
     State(state): State<AppState>,
     user: CurrentUser,
     GuestPath(id): GuestPath,
+    query: Result<Query<HistoryQuery>, QueryRejection>,
 ) -> Result<Json<Vec<Sample>>, ApiError> {
+    let span = timeframe(query)?;
     let (ticket, id) = (&user.ticket(&state).await?, &id);
-    Ok(Json(state.call(|pve| async move { pve.guest_history(ticket, id).await }).await?))
+    Ok(Json(state.call(|pve| async move { pve.guest_history(ticket, id, span).await }).await?))
 }
 
 pub async fn node_history(
     State(state): State<AppState>,
     user: CurrentUser,
     Path(node): Path<String>,
+    query: Result<Query<HistoryQuery>, QueryRejection>,
 ) -> Result<Json<Vec<Sample>>, ApiError> {
     check_node(&node)?;
+    let span = timeframe(query)?;
     let (ticket, node) = (&user.ticket(&state).await?, node.as_str());
-    Ok(Json(state.call(|pve| async move { pve.node_history(ticket, node).await }).await?))
+    Ok(Json(state.call(|pve| async move { pve.node_history(ticket, node, span).await }).await?))
 }
 
 #[derive(Deserialize)]

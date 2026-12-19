@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import type { History } from '../api/history';
 import type { Sample } from '../api/types';
-import { Card, Loading, Problem } from '../ui';
+import { Card, type IconName, Loading, Problem } from '../ui';
 
-export function ChartCard({ title, history, children }: { title: string; history: History; children: (samples: Sample[]) => ReactNode }) {
+export function ChartCard({ title, icon, history, children }: { title: string; icon?: IconName; history: History; children: (samples: Sample[]) => ReactNode }) {
   return (
-    <Card title={title}>
+    <Card title={title} icon={icon}>
       {history.samples ? children(history.samples) : history.error ? <Problem error={history.error} /> : <Loading />}
     </Card>
   );

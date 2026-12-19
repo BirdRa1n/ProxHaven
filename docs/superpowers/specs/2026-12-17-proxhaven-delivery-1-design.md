@@ -112,8 +112,11 @@ Technical base: Tokio and Axum on the server, rustls for TLS, SQLite for the pan
 
 The visual reference is proposal 8, "Brasa", from the design proposals board. It replaced the lilac prototype of the first version.
 
-- Near-black dark theme with a single orange accent (#ff6a2b). The panel sits in a frame with the menu on the left, split into sections, and a top bar with the live channel state and the language. The light theme is not part of this delivery.
-- From top to bottom the dashboard shows: greeting and server; indicators with the difference from the last 24 h average; the processor of each running machine on one chart (the 6 most active); server usage in tick gauges and the alerts; the task terminal and network traffic; and the machines table, sortable by column.
+- Near-black dark theme with a single orange accent (#ff6a2b). The panel fills the whole window, with no outer frame. The light theme is not part of this delivery.
+- A fixed sidebar on the left, split into sections: the main menu (with the machine count and a badge for network alerts), the servers with their Proxmox VE version, and the account with its role and sign out. It collapses to icons, and stays as icons on tablets. On phones it becomes a bottom tab bar, like an app.
+- A top bar with search (`Ctrl K`), the live channel state, the alerts menu and the language.
+- From top to bottom the dashboard shows: greeting and server, with shortcuts to the alerts and the machines; indicators with the difference from the last 24 h average; the processor of each running machine on one chart (the 6 most active), for 24 hours, 7 days or 30 days, as lines or areas; server usage in tick gauges, ending with the points that need attention; the task terminal and network traffic; the machines table, sortable by column; and external access.
+- The sign-in screen has the form on one side and what the panel does on the other, over an animated sketch of the dashboard. On phones it is the form alone.
 - The task terminal lists the server's recent tasks, which Proxmox filters by the account's permissions, and shows the selected one's log, read bit by bit while it runs.
 - Each metric has a fixed color: processor in orange, memory in cyan, disk in violet and network in green. Gauges and table levels turn amber from 70% and red from 85%.
 - Color is never the only signal: states and alerts always have text or an icon, and the number appears next to every gauge.

@@ -9,6 +9,12 @@ All notable changes to ProxHaven are listed here. The format follows [Keep a Cha
 - **Brasa interface.** A new dark design with an ember-orange accent: server indicators against their 24-hour average, processor of the six busiest machines on one chart, tick gauges for CPU, memory and storage, network traffic and a sortable machines table.
 - **Task terminal** on the dashboard: the 30 most recent server tasks, with the log of the selected task streamed while it runs.
 - API: `GET /api/nodes/{node}/tasks` and `GET /api/tasks/{task}/log?start=N`.
+- **Full-window layout.** The panel fills the window with no outer frame. The sidebar can collapse to icons, lists the servers with their Proxmox VE version and shows a badge for network alerts. On phones it becomes a bottom tab bar.
+- **Search** with `Ctrl K` (or `⌘ K`): jump to any machine, by name or ID, or to any screen.
+- **Alerts menu** in the top bar, with a link to the screen that fixes each alert.
+- **Chart period and style**: the processor-by-machine chart shows 24 hours, 7 days or 30 days, as lines or filled areas.
+- **New sign-in screen**: the form on one side and what the panel does on the other; a single column on phones.
+- API: `range=day|week|month` on the node and machine history endpoints.
 - Documentation in English: installation, configuration, networking, architecture, security model, HTTP API and development guides, with diagrams.
 
 ### Fixed

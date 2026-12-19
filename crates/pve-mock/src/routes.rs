@@ -25,7 +25,7 @@ pub fn router(state: Shared) -> Router {
         .route("/version", get(|| async { data(json!({ "version": "9.3.1", "release": "9.3" })) }))
         .route("/access/permissions", get(permissions))
         .route("/cluster/resources", get(resources))
-        .route("/nodes/{node}/rrddata", get(|| async { data(history(true, true)) }))
+        .route("/nodes/{node}/rrddata", get(node_history))
         .route("/nodes/{node}/tasks", get(tasks))
         .route("/nodes/{node}/tasks/{upid}/status", get(task_status))
         .route("/nodes/{node}/tasks/{upid}/log", get(task_log))
@@ -201,16 +201,21 @@ async fn config(
     data(config)
 }
 
+async fn node_history(Query(query): Query<HashMap<String, String>>) -> Response {
+    data(history(true, true, query.get("timeframe").map(String::as_str)))
+}
+
 async fn guest_history(
     Extract(state): Extract<Shared>,
     Extension(user): Extension<User>,
     Path((_, kind, vmid)): Path<(String, String, u32)>,
+    Query(query): Query<HashMap<String, String>>,
 ) -> Response {
     if !allowed(&user, vmid) {
         return fail(403, &format!("Permission check failed (/vms/{vmid}, VM.Audit)"));
     }
     match state.lock().unwrap().guests.get(&vmid) {
-        Some(guest) => data(history(false, guest.running)),
+        Some(guest) => data(history(false, guest.running, query.get("timeframe").map(String::as_str))),
         None => missing(&kind, vmid),
     }
 }

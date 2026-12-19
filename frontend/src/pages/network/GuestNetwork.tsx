@@ -18,7 +18,7 @@ export function GuestNetwork({ guest, ip }: { guest: Guest; ip: string | null })
   const net = useNetwork();
   const { view, error } = net;
   return (
-    <Card title={t('nav.network')}>
+    <Card title={t('nav.network')} icon="network">
       {!view && (error ? <Problem error={error} onRetry={() => void net.reload()} /> : <Loading />)}
       {view && <Content net={{ ...net, view }} guest={guest} ip={ip} />}
     </Card>

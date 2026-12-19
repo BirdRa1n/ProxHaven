@@ -2,7 +2,8 @@ import { expect, fillLogin, login, test } from './base';
 
 test('entra, muda de idioma e sai', async ({ page, t }) => {
   await login(page, t);
-  await expect(page.getByRole('heading', { name: t('home.server', { name: 'pve' }) })).toBeVisible();
+  // A saudação termina com o nome da conta, sem o domínio.
+  await expect(page.getByRole('heading', { level: 1, name: /, admin$/ })).toBeVisible();
   await page.getByRole('button', { name: t('nav.logout') }).click();
   await expect(page.getByLabel(t('login.password'))).toBeVisible();
   await page.reload();

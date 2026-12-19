@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type PointerEvent, useState } from 'react';
 import { useT } from '../i18n';
 import { fmt } from '../i18n/format';
-import { linePath, type Point, range, segments, WIDTH, xAt } from './points';
+import { areaPath, linePath, type Point, range, segments, WIDTH, xAt } from './points';
 
 export interface Series {
   name: string;
@@ -16,6 +16,13 @@ interface Props {
   height?: number;
   /** Teto possível do valor, como 100% do processador: a escala não passa dele. */
   limit?: number;
+  /** Preenche a área sob cada linha. */
+  area?: boolean;
+  /** Texto do início do eixo, como "24 h atrás". */
+  since?: string;
+  empty?: string;
+  /** Horário de cada ponto; em períodos longos, com o dia. */
+  timeFormat?: (timestamp: number) => string;
 }
 
 /** Topo da escala: um pouco acima do maior valor, arredondado para a grade ficar legível. */
@@ -27,7 +34,7 @@ function ceiling(max: number) {
 }
 
 /** Várias linhas no mesmo horário, com leitura de todas de uma vez. */
-export function MultiLine({ series, format, label, height = 220, limit = Infinity }: Props) {
+export function MultiLine({ series, format, label, height = 220, limit = Infinity, area = false, since, empty, timeFormat = fmt.time }: Props) {
   const t = useT();
   const [cursor, setCursor] = useState<number | null>(null);
   // As séries vêm do mesmo período; se uma for menor, alinha pelo fim, que é o agora.
@@ -37,7 +44,7 @@ export function MultiLine({ series, format, label, height = 220, limit = Infinit
   if (count < 1 || all.every((p) => p.v == null)) {
     return (
       <p className="chart-empty" style={{ height }}>
-        {t('chart.empty')}
+        {empty ?? t('chart.empty')}
       </p>
     );
   }
@@ -46,7 +53,7 @@ export function MultiLine({ series, format, label, height = 220, limit = Infinit
   const active = cursor == null ? null : Math.min(cursor, last);
   const time = (i: number) => aligned[0]!.points[i]!.t;
   const describe = (i: number) =>
-    `${fmt.time(time(i))}: ${fmt.list(aligned.map((s) => `${s.name} ${format(s.points[i]!.v)}`))}`;
+    `${timeFormat(time(i))}: ${fmt.list(aligned.map((s) => `${s.name} ${format(s.points[i]!.v)}`))}`;
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     const box = event.currentTarget.getBoundingClientRect();
@@ -100,6 +107,10 @@ export function MultiLine({ series, format, label, height = 220, limit = Infinit
             {[0, height / 4, height / 2, (height * 3) / 4, height].map((y) => (
               <line key={y} x1={0} x2={WIDTH} y1={y} y2={y} className="chart-grid" />
             ))}
+            {area &&
+              aligned.map((s) => (
+                <path key={`${s.name} area`} className="area" d={areaPath(segments(s.points, 0, max, height), height)} fill={s.color} />
+              ))}
             {aligned.map((s) => (
               <path
                 key={s.name}
@@ -116,7 +127,7 @@ export function MultiLine({ series, format, label, height = 220, limit = Infinit
           </svg>
           {active != null && (
             <div className="tip" style={share > 55 ? { right: `${102 - share}%` } : { left: `${share + 2}%` }} aria-hidden="true">
-              <p>{fmt.time(time(active))}</p>
+              <p>{timeFormat(time(active))}</p>
               <ul>
                 {aligned.map((s) => (
                   <li key={s.name}>
@@ -131,7 +142,7 @@ export function MultiLine({ series, format, label, height = 220, limit = Infinit
         </div>
       </div>
       <div className="chart-axis">
-        <span>{t('chart.ago')}</span>
+        <span>{since ?? t('chart.ago')}</span>
         <span>{t('chart.now')}</span>
       </div>
       <details>
@@ -151,7 +162,7 @@ export function MultiLine({ series, format, label, height = 220, limit = Infinit
             <tbody>
               {aligned[0]!.points.map((p, i) => (
                 <tr key={p.t}>
-                  <td>{fmt.time(p.t)}</td>
+                  <td>{timeFormat(p.t)}</td>
                   {aligned.map((s) => (
                     <td key={s.name} className="num">
                       {format(s.points[i]!.v)}

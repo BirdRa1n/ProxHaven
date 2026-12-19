@@ -25,7 +25,20 @@
     "network": "Rede",
     "section": "Principal",
     "live": "Ao vivo",
-    "stale": "Sem resposta do Proxmox"
+    "stale": "Sem resposta do Proxmox",
+    "servers": "Servidores",
+    "collapse": "Recolher menu",
+    "expand": "Expandir menu",
+    "open_menu": "Abrir menu",
+    "search": "Buscar",
+    "search_hint": "Buscar máquinas e telas",
+    "alerts": "Avisos",
+    "alerts_none": "Avisos, nenhum",
+    "alerts_count_one": "Avisos, {{count}} novo",
+    "alerts_count_other": "Avisos, {{count}} novos",
+    "role_admin": "Administrador",
+    "role_user": "Usuário do Proxmox",
+    "account": "Conta"
   },
   "login": {
     "title": "Entrar no ProxHaven",
@@ -39,7 +52,13 @@
     "code": "Código",
     "verify": "Confirmar",
     "back": "Usar outra conta",
-    "expired": "Sua sessão terminou. Entre de novo para continuar de onde parou."
+    "expired": "Sua sessão terminou. Entre de novo para continuar de onde parou.",
+    "tagline": "Seu servidor Proxmox VE num painel rápido e seguro.",
+    "feature_live": "Painel ao vivo com o histórico que o Proxmox já guarda",
+    "feature_console": "Console de containers e VMs direto no navegador",
+    "feature_network": "Portas e túneis, com volta automática se algo falhar",
+    "secure": "O Proxmox confere a sua senha. O ProxHaven nunca a guarda.",
+    "disclaimer": "Projeto independente, sem vínculo com a Proxmox Server Solutions GmbH."
   },
   "metric": {
     "cpu": "Processador",
@@ -61,7 +80,11 @@
     "table": "Ver como tabela",
     "time": "Horário",
     "value": "Valor",
-    "scale": "Escala: {{min}} a {{max}}"
+    "scale": "Escala: {{min}} a {{max}}",
+    "ago_week": "há 7 dias",
+    "ago_month": "há 30 dias",
+    "empty_week": "Sem dados nos últimos 7 dias",
+    "empty_month": "Sem dados nos últimos 30 dias"
   },
   "home": {
     "server": "Servidor {{name}}",
@@ -95,7 +118,28 @@
     "machines_on": "Máquinas ligadas",
     "cpu_by_machine": "Processador por máquina",
     "last_day": "Últimas 24 h",
-    "no_running": "Nenhuma máquina ligada agora."
+    "no_running": "Nenhuma máquina ligada agora.",
+    "view_alerts": "Ver avisos",
+    "all_machines": "Todas as máquinas",
+    "period": "Período",
+    "range": {
+      "day": "24 h",
+      "week": "7 dias",
+      "month": "30 dias"
+    },
+    "last": {
+      "day": "Últimas 24 h",
+      "week": "Últimos 7 dias",
+      "month": "Últimos 30 dias"
+    },
+    "chart_style": "Estilo do gráfico",
+    "lines": "Linhas",
+    "areas": "Áreas",
+    "attention_one": "{{count}} ponto de atenção",
+    "attention_other": "{{count}} pontos de atenção",
+    "summary": "Servidor {{name}} no ar há {{time}} · Proxmox VE {{version}}",
+    "summary_offline": "Servidor {{name}} fora do ar",
+    "summary_many": "{{count}} servidores · {{online}} no ar"
   },
   "alert": {
     "disk_high": "{{name}} quase sem disco",
@@ -212,7 +256,9 @@
       "update": "Atualizar pacotes",
       "startall": "Ligar todas",
       "stopall": "Desligar todas"
-    }
+    },
+    "running_count_one": "{{count}} tarefa rodando",
+    "running_count_other": "{{count}} tarefas rodando"
   },
   "console": {
     "title": "Console de {{name}}",
@@ -711,5 +757,13 @@
       "clean_up_action": "Limpar",
       "legacy_running": "O WG Manager foi ligado por fora. Para ficar com o ProxHaven, desligue o serviço dele no servidor. Para ficar com ele, use \"Voltar ao WG Manager\"."
     }
+  },
+  "search": {
+    "label": "Buscar",
+    "placeholder": "Nome da máquina, ID ou tela",
+    "pages": "Telas",
+    "machines": "Máquinas",
+    "empty": "Nada encontrado para “{{query}}”.",
+    "keys": "Enter para abrir · Esc para fechar"
   }
 }

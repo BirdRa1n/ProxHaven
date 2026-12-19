@@ -1,5 +1,5 @@
 use futures_util::{SinkExt, StreamExt};
-use pve_client::{GuestKind, GuestRef, Login, PowerAction, PveClient, PveError, Secret, Ticket, Upid};
+use pve_client::{GuestKind, GuestRef, Login, PowerAction, PveClient, PveError, Secret, Ticket, Timeframe, Upid};
 use pve_mock::{MockPve, PASSWORD};
 
 const GIB: u64 = 1 << 30;
@@ -96,14 +96,24 @@ async fn missing_guest_is_not_found() {
 #[tokio::test]
 async fn history_keeps_gaps() {
     let (_mock, client, ticket) = connect("admin").await;
-    let samples = client.guest_history(&ticket, &guest(GuestKind::Lxc, 201)).await.unwrap();
+    let samples = client.guest_history(&ticket, &guest(GuestKind::Lxc, 201), Timeframe::Day).await.unwrap();
     assert_eq!(samples.len(), 288, "um dia em intervalos de cinco minutos");
     assert_eq!(samples[1].time - samples[0].time, 300);
     assert!((samples[0].cpu.unwrap() - 0.102).abs() < 1e-9, "média dos cinco minutos");
     assert_eq!((samples[140].cpu, samples[141].mem), (None, None));
     assert!(samples[142].cpu.is_some());
-    let node = client.node_history(&ticket, "pve").await.unwrap();
+    let node = client.node_history(&ticket, "pve", Timeframe::Day).await.unwrap();
     assert!(node[0].mem.unwrap() >= GIB as f64 && node[0].net_in == Some(1000.5));
+}
+
+#[tokio::test]
+async fn history_asks_for_the_chosen_period() {
+    let (_mock, client, ticket) = connect("admin").await;
+    let week = client.guest_history(&ticket, &guest(GuestKind::Lxc, 201), Timeframe::Week).await.unwrap();
+    assert_eq!(week.len(), 288);
+    assert_eq!(week[1].time - week[0].time, 5 * 7 * 60, "uma semana em 288 pontos");
+    let month = client.node_history(&ticket, "pve", Timeframe::Month).await.unwrap();
+    assert_eq!(month[1].time - month[0].time, 5 * 30 * 60);
 }
 
 #[tokio::test]

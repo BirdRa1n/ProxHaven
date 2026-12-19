@@ -2,8 +2,28 @@ use serde::{Deserialize, Serialize};
 
 use crate::{GuestRef, PveClient, PveError, Ticket};
 
-/// Um dia em intervalos de cinco minutos. O Proxmox 9 devolve um ponto por minuto.
+/// Até 288 pontos por período: um dia em intervalos de cinco minutos. O Proxmox 9 devolve um ponto por minuto.
 const MAX_SAMPLES: usize = 288;
+
+/// Período do histórico, como o Proxmox o chama.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Timeframe {
+    #[default]
+    Day,
+    Week,
+    Month,
+}
+
+impl Timeframe {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Day => "day",
+            Self::Week => "week",
+            Self::Month => "month",
+        }
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Sample {
@@ -26,16 +46,26 @@ struct Raw {
 }
 
 impl PveClient {
-    pub async fn guest_history(&self, ticket: &Ticket, guest: &GuestRef) -> Result<Vec<Sample>, PveError> {
-        self.history(ticket, &guest.path(&["rrddata"])).await
+    pub async fn guest_history(
+        &self,
+        ticket: &Ticket,
+        guest: &GuestRef,
+        span: Timeframe,
+    ) -> Result<Vec<Sample>, PveError> {
+        self.history(ticket, &guest.path(&["rrddata"]), span).await
     }
 
-    pub async fn node_history(&self, ticket: &Ticket, node: &str) -> Result<Vec<Sample>, PveError> {
-        self.history(ticket, &["nodes", node, "rrddata"]).await
+    pub async fn node_history(&self, ticket: &Ticket, node: &str, span: Timeframe) -> Result<Vec<Sample>, PveError> {
+        self.history(ticket, &["nodes", node, "rrddata"], span).await
     }
 
-    async fn history(&self, ticket: &Ticket, path: &[impl AsRef<str>]) -> Result<Vec<Sample>, PveError> {
-        let raw: Vec<Raw> = self.get(Some(ticket), path, &[("timeframe", "day"), ("cf", "AVERAGE")]).await?;
+    async fn history(
+        &self,
+        ticket: &Ticket,
+        path: &[impl AsRef<str>],
+        span: Timeframe,
+    ) -> Result<Vec<Sample>, PveError> {
+        let raw: Vec<Raw> = self.get(Some(ticket), path, &[("timeframe", span.as_str()), ("cf", "AVERAGE")]).await?;
         let size = raw.len().div_ceil(MAX_SAMPLES).max(1);
         Ok(raw.chunks(size).map(summarize).collect())
     }

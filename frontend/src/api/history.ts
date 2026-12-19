@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, guestPath } from './client';
+import { api, guestPath, type Range } from './client';
 import type { GuestKind, GuestRef, Sample } from './types';
 
 const REFRESH_MS = 5 * 60 * 1000;
@@ -41,13 +41,13 @@ export const useGuestHistory = (node: string, kind: GuestKind, vmid: number) =>
   useHistory(() => api.guestHistory({ node, kind, vmid }), `${node}/${kind}/${vmid}`);
 
 /** Históricos de várias máquinas, pela chave de `guestPath`. Uma que falhe fica de fora; `null` até a primeira leitura. */
-export function useGuestHistories(guests: GuestRef[]): Map<string, Sample[]> | null {
-  const key = guests.map(guestPath).join(' ');
+export function useGuestHistories(guests: GuestRef[], range: Range = 'day'): Map<string, Sample[]> | null {
+  const key = `${range} ${guests.map(guestPath).join(' ')}`;
   const [state, setState] = useState<{ key: string; histories: Map<string, Sample[]> } | null>(null);
   useEffect(() => {
     let current = true;
     const refresh = () =>
-      Promise.allSettled(guests.map((g) => api.guestHistory(g))).then((results) => {
+      Promise.allSettled(guests.map((g) => api.guestHistory(g, range))).then((results) => {
         if (!current) return;
         const histories = new Map<string, Sample[]>();
         results.forEach((r, i) => r.status === 'fulfilled' && histories.set(guestPath(guests[i]!), r.value));
@@ -59,7 +59,7 @@ export function useGuestHistories(guests: GuestRef[]): Map<string, Sample[]> | n
       current = false;
       clearInterval(timer);
     };
-    // `key` identifica as máquinas.
+    // `key` identifica as máquinas e o período.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   return state?.key === key ? state.histories : null;

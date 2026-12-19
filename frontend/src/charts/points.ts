@@ -60,6 +60,15 @@ export function segments(points: Point[], min: number, max: number, height = HEI
   return parts;
 }
 
+/** Área sob cada trecho, fechada na base. */
+export const areaPath = (parts: [number, number][][], height = HEIGHT) =>
+  parts
+    .map((part) => {
+      const [first, last] = [part[0]!, part.at(-1)!];
+      return `${linePath([part])}L${last[0].toFixed(1)} ${height}L${first[0].toFixed(1)} ${height}Z`;
+    })
+    .join('');
+
 export const linePath = (parts: [number, number][][]) =>
   parts
     .map((part) => {

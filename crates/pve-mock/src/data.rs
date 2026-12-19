@@ -128,11 +128,16 @@ impl State {
     }
 }
 
-/// Um dia de amostras por minuto, como no Proxmox 9, com uma falha de dez minutos no meio.
-pub fn history(node: bool, running: bool) -> Value {
+/// 1440 amostras no período pedido, uma por minuto num dia, como no Proxmox 9, com uma falha no meio.
+pub fn history(node: bool, running: bool, timeframe: Option<&str>) -> Value {
+    let step = match timeframe {
+        Some("week") => 7 * 60,
+        Some("month") => 30 * 60,
+        _ => 60,
+    };
     let start = 1_797_440_880_i64;
     let samples = (0..1440).map(|i| {
-        let time = start + i * 60;
+        let time = start + i * step;
         if !running || (700..710).contains(&i) {
             return json!({ "time": time, "maxcpu": 2, "maxmem": 4 * GIB });
         }

@@ -10,6 +10,7 @@ import { useT } from '../i18n';
 import { fmt } from '../i18n/format';
 import { Badge, Card, Loading } from '../ui';
 import { COLORS } from '../ui/colors';
+import { kindLabel } from './guestKind';
 
 /** Acima disto, a tabela mostra só a quantidade; a lista fica na tela da máquina. */
 const MAX_PORTS = 3;
@@ -35,13 +36,13 @@ export function MachinesCard({ data, className }: { data: Overview; className?: 
   ].join(', ');
   if (data.guests.length === 0) {
     return (
-      <Card title={t('nav.machines')} className={className}>
+      <Card title={t('nav.machines')} icon="machines" className={className}>
         <p className="muted">{t('home.no_machines')}</p>
       </Card>
     );
   }
   return (
-    <Card title={t('nav.machines')} className={className} aside={<span className="muted">{counts}</span>}>
+    <Card title={t('nav.machines')} icon="machines" className={className} aside={<span className="muted">{counts}</span>}>
       <div className="table-scroll" tabIndex={0} role="group" aria-label={t('nav.machines')}>
         <table className="machines">
           <thead>
@@ -130,7 +131,7 @@ function Row({ guest: g, external }: { guest: GuestRow; external: External | nul
     <tr>
       <td>
         <Link to={`/machines/${guestPath(g)}`}>{g.name}</Link>
-        <span className="sub">{`${g.kind === 'lxc' ? 'CT' : 'VM'} ${g.vmid}`}</span>
+        <span className="sub">{`${kindLabel(g.kind)} ${g.vmid}`}</span>
       </td>
       <td>
         <Badge on={g.running}>{t(g.running ? 'guest.running' : 'guest.stopped')}</Badge>

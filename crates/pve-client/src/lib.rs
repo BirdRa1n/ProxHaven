@@ -16,5 +16,5 @@ pub use console::{ConsoleSocket, ConsoleTicket, WsStream};
 pub use error::PveError;
 pub use guests::{Guest, GuestDetail, GuestKind, GuestRef, Node, Storage};
 pub use http::PveClient;
-pub use metrics::Sample;
+pub use metrics::{Sample, Timeframe};
 pub use tasks::{InvalidUpid, LogLine, PowerAction, TaskEntry, TaskStatus, Upid};

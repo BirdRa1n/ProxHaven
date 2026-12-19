@@ -65,6 +65,10 @@ async function request<T>(method: string, path: string, { body, background }: Op
 
 export const guestPath = (g: GuestRef) => `${encodeURIComponent(g.node)}/${g.kind}/${g.vmid}`;
 
+/** Período do histórico: 24 horas, 7 dias ou 30 dias. */
+export type Range = 'day' | 'week' | 'month';
+const rangeQuery = (range: Range) => (range === 'day' ? '' : `?range=${range}`);
+
 export const api = {
   async me() {
     const me = await request<Me>('GET', '/auth/me');
@@ -78,7 +82,9 @@ export const api = {
   logout: () => request<void>('POST', '/auth/logout'),
   savePrefs: (language: string) => request<void>('PUT', '/prefs', { body: { language } }),
   guest: (g: GuestRef, options?: Options) => request<GuestPage>('GET', `/guests/${guestPath(g)}`, options),
-  guestHistory: (g: GuestRef) => request<Sample[]>('GET', `/guests/${guestPath(g)}/history`, { background: true }),
+  /** Sem `range`, as últimas 24 horas. */
+  guestHistory: (g: GuestRef, range: Range = 'day') =>
+    request<Sample[]>('GET', `/guests/${guestPath(g)}/history${rangeQuery(range)}`, { background: true }),
   nodeHistory: (node: string) =>
     request<Sample[]>('GET', `/nodes/${encodeURIComponent(node)}/history`, { background: true }),
   power: (g: GuestRef, action: PowerAction) =>

@@ -6,8 +6,8 @@ import { openApp } from '../test/render';
 
 test('home shows server, machines and access', async () => {
   await openApp('/');
-  await screen.findByRole('heading', { name: 'Servidor pve' });
-  expect(screen.getByText('Proxmox VE 9.3.1, ligado há 19 dias')).toBeTruthy();
+  await screen.findByRole('heading', { level: 1, name: /, admin$/ });
+  expect(screen.getByText('Servidor pve no ar há 19 dias · Proxmox VE 9.3.1')).toBeTruthy();
   const row = within(await screen.findByRole('region', { name: 'Máquinas' })).getByRole('row', { name: /web-demo/ });
   expect(row.textContent).toContain('15,4%');
   expect(row.textContent).toContain('1 rota na Cloudflare');
@@ -19,7 +19,7 @@ test('stale_banner', async () => {
   await openApp('/');
   act(() => FakeEvents.last!.emit('stale', { since: new Date(2026, 0, 1, 10, 30).getTime() }));
   expect(await screen.findByText(/não está respondendo. Dados de 10:30/)).toBeTruthy();
-  expect(screen.getByRole('heading', { name: 'Servidor pve' })).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1, name: /, admin$/ })).toBeTruthy();
   act(() => FakeEvents.last!.emit('overview', overview()));
   await waitFor(() => expect(screen.queryByText(/não está respondendo/)).toBeNull());
 });

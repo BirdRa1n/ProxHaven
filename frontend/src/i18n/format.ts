@@ -47,6 +47,10 @@ export const fmt = {
   date(timestamp: number) {
     return new Intl.DateTimeFormat(currentLanguage(), { dateStyle: 'long' }).format(timestamp);
   },
+  /** Dia e hora, para períodos de mais de um dia. Recebe milissegundos. */
+  moment(timestamp: number) {
+    return new Intl.DateTimeFormat(currentLanguage(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(timestamp);
+  },
   /** Recebe milissegundos. */
   time(timestamp: number) {
     return new Intl.DateTimeFormat(currentLanguage(), { hour: '2-digit', minute: '2-digit' }).format(timestamp);

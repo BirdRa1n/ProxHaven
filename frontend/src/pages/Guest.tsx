@@ -93,12 +93,12 @@ function GuestView({ node, kind, vmid }: GuestRef) {
       </div>
       {me.capabilities.admin && !guest.template && <GuestNetwork guest={guest} ip={live?.ip ?? page.detail.ip} />}
       <div className="row">
-        <ChartCard title={t('metric.cpu')} history={history}>
+        <ChartCard title={t('metric.cpu')} icon="cpu" history={history}>
           {(samples) => (
             <Area points={series(samples, (s) => s.cpu)} color={COLORS.cpu} format={fmt.percent} label={t('metric.cpu')} />
           )}
         </ChartCard>
-        <ChartCard title={t('metric.memory')} history={history}>
+        <ChartCard title={t('metric.memory')} icon="memory" history={history}>
           {(samples) => (
             <Line points={series(samples, (s) => s.mem)} color={COLORS.memory} format={fmt.bytes} label={t('metric.memory')} />
           )}
@@ -106,7 +106,7 @@ function GuestView({ node, kind, vmid }: GuestRef) {
       </div>
       <div className="row">
         <StoragesCard page={page} node={node} />
-        <ChartCard title={t('metric.network')} history={history}>
+        <ChartCard title={t('metric.network')} icon="traffic" history={history}>
           {(samples) => (
             <Bars points={bucket(series(samples, traffic), 48)} color={COLORS.network} format={fmt.rate} label={t('metric.network')} />
           )}
@@ -121,7 +121,7 @@ function AddressCard({ guest, ip: known, page, external }: { guest: GuestData; i
   const ip = guest.running ? known : null;
   const hint = ip ? 'guest.local_address' : guest.running ? 'guest.ip_unknown' : 'guest.ip_stopped';
   return (
-    <Card title={t('guest.address')} className="narrow">
+    <Card title={t('guest.address')} icon="network" className="narrow">
       <p className="big">{ip ?? t('guest.no_ip')}</p>
       <p className="muted">{t(hint)}</p>
       <dl className="list divided fact">
@@ -173,7 +173,7 @@ function ConfigCard({ guest, page }: { guest: GuestData; page: GuestPage }) {
     ['guest.os', page.detail.os || t('app.unknown')],
   ];
   return (
-    <Card title={t('guest.config')}>
+    <Card title={t('guest.config')} icon="cpu">
       <dl className="facts">
         {facts.map(([key, value]) => (
           <div key={key}>
@@ -194,7 +194,7 @@ function ResourcesCard({ guest: g }: { guest: GuestData }) {
   const of = (used: number, total: number) => t('metric.used_of', { used: fmt.bytes(used), total: fmt.bytes(total) });
   const part = (used: number | null, total: number) => (g.running && used != null && total > 0 ? used / total : null);
   return (
-    <Card title={t('home.resources')}>
+    <Card title={t('home.resources')} icon="bars">
       <div className="rings">
         {ring(t('metric.cpu'), COLORS.cpu, g.running ? g.cpu : null, t('metric.cores', { count: g.cores }))}
         {ring(t('metric.memory'), COLORS.memory, part(g.mem, g.mem_max), of(g.mem, g.mem_max))}
@@ -208,7 +208,7 @@ function StoragesCard({ page, node }: { page: GuestPage; node: string }) {
   const t = useT();
   const storages = page.storages.filter((s) => s.node === node && s.active && s.total > 0);
   return (
-    <Card title={t('guest.storages')} aside={<span className="muted">{t('guest.storages_hint')}</span>}>
+    <Card title={t('guest.storages')} icon="server" aside={<span className="muted">{t('guest.storages_hint')}</span>}>
       <ul className="list">
         {storages.map((s) => {
           const own = s.name === page.detail.storage;

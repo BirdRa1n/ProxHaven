@@ -47,6 +47,15 @@ async fn histories_are_served() {
         assert_eq!(reply.body.as_array().unwrap().len(), 288, "{path}");
         assert!(reply.body[140]["cpu"].is_null());
     }
+    let week = browser.get("/api/guests/pve/lxc/201/history?range=week").await.body;
+    let step = week[1]["time"].as_i64().unwrap() - week[0]["time"].as_i64().unwrap();
+    assert_eq!(step, 5 * 7 * 60, "uma semana em 288 pontos");
+    fx.mock.clear_calls();
+    for path in ["/api/nodes/pve/history?range=year", "/api/guests/pve/lxc/201/history?range="] {
+        let reply = browser.get(path).await;
+        assert_eq!((reply.status, reply.code()), (StatusCode::UNPROCESSABLE_ENTITY, "request.invalid"), "{path}");
+    }
+    assert!(fx.mock.calls().is_empty(), "{:?}", fx.mock.calls());
 }
 
 #[tokio::test]

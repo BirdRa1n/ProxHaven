@@ -80,7 +80,7 @@ test('dashboard shows indicators and the processor of each running machine', asy
   const kpi = (await screen.findByText('Máquinas ligadas')).closest('.kpi')!;
   expect(kpi.textContent).toContain('1/ 2');
   expect(kpi.textContent).toContain('1 desligada');
-  const chart = await screen.findByRole('slider', { name: 'Processador por máquina' });
+  const chart = await screen.findByRole('slider', { name: 'Processador por máquina, Últimas 24 h' });
   // Só web-demo está ligada; o leitor de tela ouve o valor de cada linha.
   expect(chart.getAttribute('aria-valuetext')).toMatch(/web-demo 40%/);
 });
