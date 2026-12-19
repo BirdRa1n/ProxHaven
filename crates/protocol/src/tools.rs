@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 use std::{fmt, io};
 
-use files::{FileCode, FileOp, FileReply};
+use files::{Disk, FileCode, FileOp, FileReply};
 use ipnet::{Ipv4Net, Ipv6Net};
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncWriteExt;
@@ -67,6 +67,8 @@ pub enum ToolCode {
     NetChanged,
     /// Há mudança esperando confirmação, aqui ou no painel oficial.
     NetPending,
+    /// A mudança já tinha voltado quando a confirmação chegou.
+    NetExpired,
     NetUnsupported,
     NetFailed,
     Internal,
@@ -102,6 +104,7 @@ impl ToolCode {
             Self::NetInvalid => "hostnet.invalid",
             Self::NetChanged => "hostnet.changed",
             Self::NetPending => "hostnet.pending",
+            Self::NetExpired => "hostnet.expired",
             Self::NetUnsupported => "hostnet.unsupported",
             Self::NetFailed => "hostnet.failed",
             Self::Internal => "internal",
@@ -243,14 +246,6 @@ pub struct Pull {
 pub struct Usage {
     pub disks: Vec<Disk>,
     pub interfaces: Vec<Interface>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Disk {
-    pub path: String,
-    pub kind: String,
-    pub used: u64,
-    pub free: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

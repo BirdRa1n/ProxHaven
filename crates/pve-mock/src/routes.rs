@@ -120,7 +120,7 @@ async fn ticket(Extract(state): Extract<Shared>, body: Bytes) -> Response {
     }
     let password = field("password");
     let mut state = state.lock().unwrap();
-    let known = ["admin@pve", "viewer@pve", "totp@pve"].contains(&user.as_str());
+    let known = ["admin@pve", "viewer@pve", "totp@pve", "root@pam"].contains(&user.as_str());
     let renewing = state.tickets.get(&password) == Some(&user);
 
     let accepted = if let Some(challenge) = form.get("tfa-challenge") {
@@ -133,7 +133,7 @@ async fn ticket(Extract(state): Extract<Shared>, body: Bytes) -> Response {
     if !accepted {
         return fail(401, "authentication failure");
     }
-    if user == "totp@pve" && !renewing && !form.contains_key("tfa-challenge") {
+    if ["totp@pve", "root@pam"].contains(&user.as_str()) && !renewing && !form.contains_key("tfa-challenge") {
         return data(json!({
             "username": user, "ticket": format!("PVE:!tfa!{user}"), "NeedTFA": 1,
             "CSRFPreventionToken": csrf_for(&user),

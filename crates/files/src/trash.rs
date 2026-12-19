@@ -8,7 +8,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use crate::ops::{Rules, kind_of, rename_new};
+use crate::ops::{Rules, kind_of, rename_new, small};
 use crate::{FileCode, FileError, TrashEntry};
 
 pub const NAME: &str = ".proxhaven-trash";
@@ -113,7 +113,7 @@ impl Trash<'_> {
         for entry in fs::read_dir(trash)? {
             let entry = entry?;
             let read = || -> Option<TrashEntry> {
-                let note: Note = serde_json::from_slice(&fs::read(entry.path().join("note.json")).ok()?).ok()?;
+                let note: Note = serde_json::from_slice(&small(&entry.path().join("note.json")).ok()?).ok()?;
                 let item = fs::symlink_metadata(entry.path().join("item")).ok()?;
                 Some(TrashEntry {
                     id: entry.file_name().into_string().ok()?,
@@ -141,7 +141,7 @@ impl Trash<'_> {
     /// Caminho de onde o item saiu.
     pub fn origin(&self, dir: &Path, id: &str) -> Result<String, FileError> {
         let note: Note =
-            serde_json::from_slice(&fs::read(self.entry(dir, id)?.join("note.json"))?).map_err(io::Error::from)?;
+            serde_json::from_slice(&small(&self.entry(dir, id)?.join("note.json"))?).map_err(io::Error::from)?;
         Ok(note.path)
     }
 

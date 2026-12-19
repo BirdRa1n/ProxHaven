@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::fs::{self, File, FileType, Metadata, OpenOptions, Permissions};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -9,7 +9,7 @@ use std::path::{Component, Path, PathBuf};
 use rustix::fs::{CWD, OFlags, RenameFlags, renameat_with, statvfs};
 
 use crate::trash::{self, Trash};
-use crate::{Entry, FileCode, FileError, FileOp, FileReply, Kind, MAX_ENTRIES, MAX_PART, MAX_TEXT};
+use crate::{Disk, Entry, FileCode, FileError, FileOp, FileReply, Kind, MAX_ENTRIES, MAX_PART, MAX_TEXT};
 
 const MAX_PATH: usize = 4096;
 
@@ -90,6 +90,7 @@ pub fn run(op: FileOp, rules: &Rules, body: &mut dyn Read) -> Result<(FileReply,
                 _ => FileReply::Done,
             }
         }
+        FileOp::Disks => FileReply::Disks { disks: disks()? },
         FileOp::CreateFolder { path } => {
             let path = placed(&path, rules)?;
             rules.writable(&path)?;
@@ -190,9 +191,16 @@ pub(crate) fn kind_of(kind: FileType) -> Kind {
     }
 }
 
+/// Lê um arquivo pequeno. O container controla o que há nele: não pode travar nem esgotar a memória.
+pub(crate) fn small(path: &Path) -> Result<Vec<u8>, FileError> {
+    let mut bytes = Vec::new();
+    open(path)?.0.take(MAX_TEXT).read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
 /// Nomes de `/etc/passwd` ou `/etc/group`, por número.
 fn names(file: &str) -> HashMap<u32, String> {
-    let text = fs::read(file).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
+    let text = small(Path::new(file)).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
     let row = |line: &str| {
         let mut fields = line.split(':');
         let name = fields.next()?.to_owned();
@@ -261,6 +269,38 @@ fn open(path: &Path) -> Result<(File, Metadata), FileError> {
     let file = OpenOptions::new().read(true).custom_flags(flags).open(path)?;
     let found = file.metadata()?;
     if found.is_file() { Ok((file, found)) } else { Err(FileCode::Special.into()) }
+}
+
+/// Discos de verdade. Os de rede ficam de fora: um servidor fora do ar travaria a leitura.
+const DISKS: [&str; 12] =
+    ["ext2", "ext3", "ext4", "xfs", "btrfs", "zfs", "f2fs", "bcachefs", "vfat", "exfat", "ntfs3", "fuseblk"];
+
+/// Pontos de montagem do texto de `/proc/…/mounts`, na ordem em que foram montados.
+pub(crate) fn mounts(text: &str) -> Vec<(String, String)> {
+    let row = |line: &str| {
+        let mut fields = line.split(' ').skip(1);
+        let path = fields.next()?.replace("\\040", " ").replace("\\011", "\t").replace("\\134", "\\");
+        let kind = fields.next()?;
+        DISKS.contains(&kind).then(|| (path, kind.to_owned()))
+    };
+    text.lines().filter_map(row).collect()
+}
+
+fn disks() -> Result<Vec<Disk>, FileError> {
+    let mut bytes = Vec::new();
+    File::open("/proc/1/mounts")?.take(MAX_TEXT).read_to_end(&mut bytes)?;
+    let (mut seen, mut disks) = (HashSet::new(), Vec::new());
+    for (path, kind) in mounts(&String::from_utf8_lossy(&bytes)) {
+        // O mesmo disco montado em vários lugares aparece uma vez, no primeiro.
+        let Ok(found) = fs::metadata(&path) else { continue };
+        if !found.is_dir() || !seen.insert(found.dev()) {
+            continue;
+        }
+        let Ok(space) = statvfs(Path::new(&path)) else { continue };
+        let used = (space.f_blocks - space.f_bfree) * space.f_frsize;
+        disks.push(Disk { path, kind, used, free: space.f_bavail * space.f_frsize });
+    }
+    Ok(disks)
 }
 
 fn version(found: &Metadata) -> String {
@@ -408,4 +448,17 @@ pub(crate) fn rename_new(from: &Path, to: &Path) -> Result<(), FileError> {
         return Err(FileCode::InvalidPath.into());
     }
     Ok(renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::mounts;
+
+    #[test]
+    fn mounts_lists_only_real_disks() {
+        let text = "/dev/loop0 / ext4 rw 0 0\nproc /proc proc rw 0 0\n/dev/sdb1 /mnt/meu\\040disco xfs rw 0 0\n\
+                    nas:/a /mnt/nas nfs4 rw 0 0\noverlay /var/lib/docker/x overlay rw 0 0\n";
+        let expected = [("/", "ext4"), ("/mnt/meu disco", "xfs")].map(|(p, k)| (p.to_owned(), k.to_owned()));
+        assert_eq!(mounts(text), expected);
+    }
 }

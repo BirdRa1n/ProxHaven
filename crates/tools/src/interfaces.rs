@@ -34,6 +34,8 @@ pub enum EditError {
     Gateway,
     /// Outra interface já tem gateway.
     GatewayTaken,
+    /// Faz parte de uma ponte ou agregação, que é quem tem o endereço.
+    Port,
 }
 
 impl EditError {
@@ -43,6 +45,7 @@ impl EditError {
             Self::Address => "address",
             Self::Gateway => "gateway",
             Self::GatewayTaken => "gateway_taken",
+            Self::Port => "port",
         }
     }
 }
@@ -270,6 +273,9 @@ pub fn edit(text: &str, name: &str, on: bool, v4: &V4, v6: &V6) -> Result<String
     let all = parse(text);
     let current = all.iter().find(|d| d.name == name).ok_or(EditError::Unsupported)?;
     let (Some(old4), Some(old6)) = (&current.v4, &current.v6) else { return Err(EditError::Unsupported) };
+    if all.iter().any(|d| d.ports.iter().any(|p| p == name)) {
+        return Err(EditError::Port);
+    }
     let others = || all.iter().filter(|d| d.name != name);
     if let V4::Static { address, gateway } = v4 {
         check_v4(*address, *gateway)?;

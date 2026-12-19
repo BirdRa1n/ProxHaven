@@ -9,6 +9,9 @@ use crate::{FileError, FileOp, FileReply, Rules, run};
 
 const MAX_HEADER: usize = 64 * 1024;
 
+/// Código de saída quando o container não é isolado do servidor.
+pub const PRIVILEGED: i32 = 77;
+
 /// Onde a operação acontece, pelos argumentos do processo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
@@ -34,6 +37,7 @@ impl Scope {
     }
 }
 
+/// Entra no container, se for o caso, e atende um pedido. O processo não pode ter outras threads.
 pub fn main(scope: Scope) -> io::Result<()> {
     let rules = match scope {
         Scope::Host => Rules::host(),

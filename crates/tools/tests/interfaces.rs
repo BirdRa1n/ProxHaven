@@ -116,6 +116,11 @@ fn refuses_addresses_that_cannot_work() {
 }
 
 #[test]
+fn a_bridge_port_has_no_settings_of_its_own() {
+    assert_eq!(edit(FILE, "enp1s0", false, &V4::Off, &V6::Off), Err(EditError::Port));
+}
+
+#[test]
 fn leaves_alone_what_it_does_not_understand() {
     let old = "iface eth0 inet static\n  address 192.0.2.5\n  netmask 255.255.255.0\n";
     assert_eq!(parse(old)[0].v4, Some(fixed("192.0.2.5/24", None)), "formato antigo");

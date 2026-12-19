@@ -25,6 +25,8 @@ pub enum FileOp {
     List {
         path: String,
     },
+    /// Discos e espaço.
+    Disks,
     /// Texto para o editor.
     Read {
         path: String,
@@ -85,6 +87,7 @@ impl FileOp {
     pub fn describe(&self) -> (&'static str, &str) {
         match self {
             Self::List { path } => ("list", path),
+            Self::Disks => ("disks", ""),
             Self::Read { path } => ("read", path),
             Self::Write { path, .. } => ("write", path),
             Self::Download { path } => ("download", path),
@@ -101,7 +104,10 @@ impl FileOp {
     }
 
     pub fn is_read(&self) -> bool {
-        matches!(self, Self::List { .. } | Self::Read { .. } | Self::Download { .. } | Self::TrashList { .. })
+        matches!(
+            self,
+            Self::List { .. } | Self::Disks | Self::Read { .. } | Self::Download { .. } | Self::TrashList { .. }
+        )
     }
 }
 
@@ -127,6 +133,14 @@ pub struct Entry {
     pub owner: String,
     pub group: String,
     pub target: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Disk {
+    pub path: String,
+    pub kind: String,
+    pub used: u64,
+    pub free: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -172,6 +186,9 @@ pub enum FileReply {
     },
     Trash {
         entries: Vec<TrashEntry>,
+    },
+    Disks {
+        disks: Vec<Disk>,
     },
     Done,
 }
